@@ -305,15 +305,16 @@ function renderNetwork(n) {
 
 function weatherIcon(code, size) {
   const s = size || 20;
-  const v = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
-  const sun = '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/>';
+  const a = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  const sun = '<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/>';
+  const partCloud = '<circle cx="8" cy="6" r="3"/><line x1="8" y1="0.5" x2="8" y2="2"/><line x1="2" y1="6" x2="3.5" y2="6"/><line x1="3.76" y1="1.76" x2="4.88" y2="2.88"/><line x1="3.76" y1="10.24" x2="4.88" y2="9.12"/><path d="M19.5 12h-1A6 6 0 0 0 8.3 16H18.5a4 4 0 1 0 1-4z"/>';
   const cloud = '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>';
-  const partCloud = '<path d="M12.9 7.1A5.5 5.5 0 0 1 21 11.5 4.5 4.5 0 0 1 17.5 20H7a6 6 0 0 1-.9-11.9A5.5 5.5 0 0 1 12.9 7.1z"/><line x1="5" y1="5" x2="5" y2="3"/><line x1="2" y1="8" x2="0.5" y2="8"/><line x1="3.17" y1="3.17" x2="2" y2="2"/>';
-  const rain = '<line x1="8" y1="19" x2="8" y2="21"/><line x1="12" y1="19" x2="12" y2="21"/><line x1="16" y1="19" x2="16" y2="21"/><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>';
-  const drizzle = '<line x1="8" y1="19" x2="8" y2="20"/><line x1="12" y1="19" x2="12" y2="20"/><line x1="16" y1="19" x2="16" y2="20"/><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>';
-  const snow = '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="16" y1="16" x2="16.01" y2="16"/><line x1="10" y1="20" x2="10.01" y2="20"/><line x1="14" y1="20" x2="14.01" y2="20"/>';
-  const fog = '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><line x1="6" y1="22" x2="18" y2="22"/><line x1="8" y1="24" x2="16" y2="24"/>';
-  const bolt = '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><polyline points="13 16 11 20 15 20 13 24"/>';
+  const hiCloud = '<path d="M20.5 7h-1A6.5 6.5 0 1 0 9.5 14H19.5a4 4 0 1 0 1-7z"/>';
+  const rain = hiCloud + '<line x1="8" y1="17" x2="6" y2="23"/><line x1="13" y1="17" x2="11" y2="23"/><line x1="18" y1="17" x2="16" y2="23"/>';
+  const drizzle = hiCloud + '<line x1="8" y1="17" x2="7" y2="21"/><line x1="13" y1="17" x2="12" y2="21"/><line x1="18" y1="17" x2="17" y2="21"/>';
+  const snow = hiCloud + '<circle cx="8" cy="18" r="0.7" fill="currentColor" stroke="none"/><circle cx="13" cy="18" r="0.7" fill="currentColor" stroke="none"/><circle cx="18" cy="18" r="0.7" fill="currentColor" stroke="none"/><circle cx="10.5" cy="21.5" r="0.7" fill="currentColor" stroke="none"/><circle cx="15.5" cy="21.5" r="0.7" fill="currentColor" stroke="none"/>';
+  const fog = hiCloud + '<line x1="5" y1="18" x2="19" y2="18"/><line x1="7" y1="21.5" x2="17" y2="21.5"/>';
+  const bolt = hiCloud + '<polyline points="13 16 10.5 20 14.5 20 12 24"/>';
   let shape;
   if (code <= 1) shape = sun;
   else if (code === 2) shape = partCloud;
@@ -323,7 +324,7 @@ function weatherIcon(code, size) {
   else if (code <= 67 || (code >= 80 && code <= 82)) shape = rain;
   else if (code <= 77 || (code >= 85 && code <= 86)) shape = snow;
   else shape = bolt;
-  return '<svg width="' + s + '" height="' + s + '" ' + v + '>' + shape + '</svg>';
+  return '<svg width="' + s + '" height="' + s + '" ' + a + '>' + shape + '</svg>';
 }
 
 function renderWeather(w) {
