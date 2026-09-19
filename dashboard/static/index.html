@@ -86,6 +86,15 @@
   button:hover, button:focus-visible { color: var(--text); border-color: var(--muted); }
   button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
   footer { color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+  .weather-now { display: flex; gap: 1.25rem; align-items: baseline; flex-wrap: wrap; }
+  .weather-now .temp { font-size: 2rem; font-weight: 500; line-height: 1; }
+  .weather-now .condition { color: var(--muted); font-size: 0.92rem; }
+  .weather-detail { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
+  .forecast { display: flex; gap: 0.25rem; margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
+  .forecast > div { flex: 1; text-align: center; }
+  .forecast .day { font-size: 0.8rem; color: var(--muted); }
+  .forecast .hi { font-size: 0.92rem; }
+  .forecast .lo { font-size: 0.8rem; color: var(--muted); }
   .device { display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--line); gap: 0.75rem; }
   .device:last-child { border-bottom: 0; }
   .device .name { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,6 +135,9 @@
   </section>
 
   <section>
+    <h2 id="weather-title">Weather</h2>
+    <div class="panel" id="weather"><p style="color:var(--muted);font-size:0.88rem;margin:0">Loading</p></div>
+
     <h2>Broadband</h2>
     <div class="panel">
       <div class="speed" id="speed"></div>
@@ -156,6 +168,17 @@ const money = p => "£" + Number(p).toFixed(2);
 const FUEL_NAMES = { electricity: "Electricity", gas: "Gas" };
 let latest = null;
 let stripFuel = "electricity";
+const WEATHER_DESC = {
+  0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
+  45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+  56: "Freezing drizzle", 57: "Heavy freezing drizzle",
+  61: "Light rain", 63: "Rain", 65: "Heavy rain",
+  66: "Freezing rain", 67: "Heavy freezing rain",
+  71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+  80: "Light showers", 81: "Showers", 82: "Heavy showers",
+  85: "Snow showers", 86: "Heavy snow showers",
+  95: "Thunderstorm", 96: "Thunderstorm, hail", 99: "Thunderstorm, heavy hail",
+};
 
 /* theme ------------------------------------------------------------- */
 function applyTheme(theme) {
@@ -278,6 +301,32 @@ function renderNetwork(n) {
   $("network-rows").innerHTML = rows.join("");
 }
 
+function renderWeather(w) {
+  if (!w) {
+    $("weather").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">No weather data yet</p>';
+    return;
+  }
+  $("weather-title").textContent = w.location || "Weather";
+  const cond = WEATHER_DESC[w.weather_code] || "";
+  const details = [
+    w.feels_like != null ? "Feels like " + Math.round(w.feels_like) + "°" : "",
+    w.wind_speed != null ? w.wind_speed + " km/h wind" : "",
+    w.humidity != null ? w.humidity + "% humidity" : "",
+  ].filter(Boolean).join(" · ");
+
+  const forecast = (w.forecast || []).slice(1).map(d => {
+    const day = new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" });
+    return '<div><div class="day">' + day + '</div><div class="hi">' +
+      Math.round(d.high) + '°</div><div class="lo">' + Math.round(d.low) + '°</div></div>';
+  }).join("");
+
+  $("weather").innerHTML =
+    '<div class="weather-now"><span class="temp">' + Math.round(w.temperature) +
+    '°</span><span class="condition">' + cond + '</span></div>' +
+    '<div class="weather-detail">' + details + '</div>' +
+    (forecast ? '<div class="forecast">' + forecast + '</div>' : '');
+}
+
 function renderDevices(devices) {
   if (!devices || !devices.length) {
     $("device-count").textContent = "";
@@ -316,6 +365,7 @@ async function load() {
   try {
     latest = await (await fetch("/api/summary")).json();
     renderEnergy(latest.energy);
+    renderWeather(latest.weather);
     renderNetwork(latest.network);
     renderDevices(latest.devices);
     renderSystem(latest.system);

@@ -26,6 +26,10 @@ GAS_UNITS = os.environ.get("GAS_UNITS", "m3").lower()          # m3 (SMETS2) or 
 CALORIFIC_VALUE = float(os.environ.get("CALORIFIC_VALUE", "39.5"))
 SCAN_SUBNET = os.environ.get("SCAN_SUBNET", "")
 SCAN_MINUTES = int(os.environ.get("SCAN_MINUTES", "5"))
+WEATHER_LAT = float(os.environ.get("WEATHER_LAT", "55.9533"))
+WEATHER_LON = float(os.environ.get("WEATHER_LON", "-3.1883"))
+WEATHER_LOCATION = os.environ.get("WEATHER_LOCATION", "Edinburgh")
+WEATHER_MINUTES = int(os.environ.get("WEATHER_MINUTES", "30"))
 DB_PATH = os.environ.get("DB_PATH", "/data/dashboard.db")
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "Europe/London"))
 OCTOPUS = "https://api.octopus.energy/v1"
@@ -522,6 +526,55 @@ async def scan_loop():
         await asyncio.sleep(SCAN_MINUTES * 60)
 
 
+_cached_weather = None
+
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+
+
+async def fetch_weather():
+    global _cached_weather
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.get(OPEN_METEO, params={
+                "latitude": WEATHER_LAT,
+                "longitude": WEATHER_LON,
+                "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+                "timezone": str(LOCAL_TZ),
+                "forecast_days": 5,
+            })
+            r.raise_for_status()
+            data = r.json()
+            current = data.get("current", {})
+            daily = data.get("daily", {})
+            _cached_weather = {
+                "location": WEATHER_LOCATION,
+                "temperature": current.get("temperature_2m"),
+                "feels_like": current.get("apparent_temperature"),
+                "humidity": current.get("relative_humidity_2m"),
+                "wind_speed": current.get("wind_speed_10m"),
+                "weather_code": current.get("weather_code"),
+                "forecast": [
+                    {
+                        "date": daily["time"][i],
+                        "code": daily["weather_code"][i],
+                        "high": daily["temperature_2m_max"][i],
+                        "low": daily["temperature_2m_min"][i],
+                    }
+                    for i in range(len(daily.get("time", [])))
+                ],
+            }
+    except Exception as exc:
+        meta_set("weather_error", str(exc))
+    return _cached_weather
+
+
+async def weather_loop():
+    while True:
+        await fetch_weather()
+        await asyncio.sleep(WEATHER_MINUTES * 60)
+
+
 async def system_stats():
     cpu, mem, sensors, fs, net, uptime = await asyncio.gather(
         glances("cpu"), glances("mem"), glances("sensors"),
@@ -651,6 +704,22 @@ def sample_summary():
             "ping": round(random.uniform(9, 16), 1),
         })
 
+    sample_weather = {
+        "location": "Edinburgh",
+        "temperature": 14,
+        "feels_like": 12,
+        "humidity": 72,
+        "wind_speed": 18.5,
+        "weather_code": 3,
+        "forecast": [
+            {"date": today.isoformat(), "code": 3, "high": 15, "low": 9},
+            {"date": (today + timedelta(days=1)).isoformat(), "code": 61, "high": 13, "low": 8},
+            {"date": (today + timedelta(days=2)).isoformat(), "code": 2, "high": 16, "low": 10},
+            {"date": (today + timedelta(days=3)).isoformat(), "code": 80, "high": 14, "low": 9},
+            {"date": (today + timedelta(days=4)).isoformat(), "code": 1, "high": 17, "low": 11},
+        ],
+    }
+
     sample_devices = [
         {"ip": "192.168.1.1", "mac": "AA:BB:CC:00:00:01", "hostname": "router.local", "vendor": "TP-Link"},
         {"ip": "192.168.1.12", "mac": "AA:BB:CC:00:00:02", "hostname": "jakes-mbp.local", "vendor": "Apple"},
@@ -662,6 +731,7 @@ def sample_summary():
     ]
 
     return {
+        "weather": sample_weather,
         "devices": sample_devices,
         "energy": {
             "fuels": fuels,
@@ -706,6 +776,7 @@ async def startup():
         asyncio.create_task(octopus_loop())
         asyncio.create_task(speedtest_loop())
         asyncio.create_task(scan_loop())
+        asyncio.create_task(weather_loop())
 
 
 @app.get("/api/summary")
@@ -717,6 +788,7 @@ async def summary():
     return JSONResponse({
         "energy": energy_summary(), "system": system,
         "network": network, "devices": _cached_devices,
+        "weather": _cached_weather,
     })
 
 
