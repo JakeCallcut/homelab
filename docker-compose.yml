@@ -1,0 +1,28 @@
+services:
+  dashboard:
+    build: ./dashboard
+    container_name: dashboard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - GLANCES_URL=http://host.docker.internal:61208
+      - DB_PATH=/data/dashboard.db
+    volumes:
+      - ./data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_add:
+      - NET_RAW        # lets the container run ping
+    ports:
+      - "8080:8080"
+
+  glances:
+    image: nicolargo/glances:latest-full
+    container_name: glances
+    restart: unless-stopped
+    pid: host
+    network_mode: host
+    environment:
+      - GLANCES_OPT=-w
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  :root {
+    --bg: #0c1a1f;
+    --surface: #13262c;
+    --line: #1f3a42;
+    --text: #e6eff0;
+    --muted: #86a3a9;
+    --electricity: #ffb547;
+    --gas: #7fb4ff;
+    --system: #4fd1c5;
+    --warn: #ff7a6b;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7f5;
+    --surface: #ffffff;
+    --line: #e1e6e4;
+    --text: #14262b;
+    --muted: #5d7379;
+    --electricity: #b5690c;
+    --gas: #2563a8;
+    --system: #0f766e;
+    --warn: #b23c2e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 1.25rem 1.25rem 3rem;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-variant-numeric: tabular-nums;
+    max-width: 64rem;
+    margin-inline: auto;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2rem; gap: 1rem; }
+  header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  h2 { font-size: 0.95rem; font-weight: 500; margin: 0 0 0.9rem; }
+  .layout { display: grid; gap: 2.75rem; }
+  @media (min-width: 62rem) {
+    .layout { grid-template-columns: 1.35fr 1fr; gap: 3rem; align-items: start; }
+  }
+  .hero { font-size: clamp(2.8rem, 11vw, 4.25rem); line-height: 1; font-weight: 500; letter-spacing: -0.02em; }
+  .hero-note { color: var(--muted); font-size: 0.9rem; margin-top: 0.55rem; }
+  .fuels { display: grid; gap: 0.5rem; margin-top: 1.4rem; }
+  .fuel { display: grid; grid-template-columns: 0.35rem 1fr auto; gap: 0.75rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+  .fuel .tick { width: 0.35rem; height: 1.1rem; border-radius: 1px; align-self: center; }
+  .fuel .detail { color: var(--muted); font-size: 0.85rem; }
+  .week { display: flex; gap: 0.45rem; align-items: flex-end; height: 7.5rem; margin: 2rem 0 0.5rem; }
+  .week > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .week .stack { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; border-radius: 2px 2px 0 0; overflow: hidden; }
+  .week .seg { display: block; min-height: 0; }
+  .week .seg.electricity { background: var(--electricity); }
+  .week .seg.gas { background: var(--gas); }
+  .week .label { font-size: 0.75rem; color: var(--muted); text-align: center; padding-top: 0.4rem; }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
+  .strip { display: flex; gap: 1px; height: 3.5rem; align-items: flex-end; margin-top: 0.5rem; }
+  .strip span { flex: 1; min-height: 1px; background: var(--electricity); }
+  .strip[data-fuel="gas"] span { background: var(--gas); }
+  .panel { background: var(--surface); border-radius: 12px; padding: 1.1rem 1.25rem; margin-bottom: 1.75rem; }
+  .row { display: grid; grid-template-columns: 7rem 1fr auto; gap: 0.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .name { color: var(--muted); font-size: 0.88rem; }
+  .row .value { font-size: 0.92rem; }
+  .meter { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--system); }
+  .meter i.hot { background: var(--warn); }
+  .speed { display: flex; gap: 2rem; align-items: baseline; flex-wrap: wrap; }
+  .speed b { font-size: 1.9rem; font-weight: 500; display: block; line-height: 1.1; }
+  .speed span { color: var(--muted); font-size: 0.8rem; }
+  .spark { display: flex; gap: 2px; align-items: flex-end; height: 2.5rem; margin: 1rem 0 0.35rem; }
+  .spark span { flex: 1; background: var(--system); opacity: 0.45; min-height: 1px; border-radius: 1px 1px 0 0; }
+  .spark span:last-child { opacity: 1; }
+  .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; font-size: 0.8rem; color: var(--muted); background: none;
+    border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  button:hover, button:focus-visible { color: var(--text); border-color: var(--muted); }
+  button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
+  footer { color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+  .error { color: var(--warn); font-size: 0.82rem; margin-top: 0.75rem; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <p id="today">Home</p>
+  <button id="theme" type="button">Light</button>
+</header>
+
+<div class="layout">
+  <section>
+    <h2>Energy</h2>
+    <div class="hero" id="cost">&mdash;</div>
+    <div class="hero-note" id="cost-note">Waiting for the first reading.</div>
+    <div class="fuels" id="fuels"></div>
+
+    <div class="week" id="week"></div>
+    <div class="scale"><span>Daily cost, last seven days</span><span id="week-avg"></span></div>
+
+    <div style="margin-top:2rem">
+      <div class="controls" style="margin-bottom:0.6rem">
+        <h2 style="margin:0;flex:1" id="strip-title">Through the day</h2>
+        <button type="button" data-strip="electricity" aria-pressed="true">Electricity</button>
+        <button type="button" data-strip="gas" aria-pressed="false">Gas</button>
+      </div>
+      <div class="strip" id="strip" data-fuel="electricity"></div>
+      <div class="scale"><span>00:00</span><span>12:00</span><span>24:00</span></div>
+    </div>
+    <div class="error" id="energy-error"></div>
+  </section>
+
+  <section>
+    <h2>Broadband</h2>
+    <div class="panel">
+      <div class="speed" id="speed"></div>
+      <div class="spark" id="spark"></div>
+      <div class="scale"><span id="spark-note">Download speed over recent tests</span></div>
+      <div id="network-rows" style="margin-top:0.75rem"></div>
+    </div>
+
+    <h2>This machine</h2>
+    <div class="panel" id="system"></div>
+
+    <footer>
+      <span id="updated">Loading</span>
+      <span class="controls">
+        <button id="refresh" type="button">Refresh energy</button>
+        <button id="run-speedtest" type="button">Run speed test</button>
+      </span>
+    </footer>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = p => "£" + Number(p).toFixed(2);
+const FUEL_NAMES = { electricity: "Electricity", gas: "Gas" };
+let latest = null;
+let stripFuel = "electricity";
+
+/* theme ------------------------------------------------------------- */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "light" ? "Dark" : "Light";
+  $("theme").setAttribute("aria-label", "Switch to " + (theme === "light" ? "dark" : "light") + " theme");
+}
+function preferredTheme() {
+  try {
+    const saved = localStorage.getItem("theme");
+    if (saved) return saved;
+  } catch (e) { /* storage unavailable, fall through */ }
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+applyTheme(preferredTheme());
+$("theme").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(next);
+  try { localStorage.setItem("theme", next); } catch (e) { /* nothing to do */ }
+});
+
+/* rendering --------------------------------------------------------- */
+function meterRow(name, value, percent, hot) {
+  const fill = percent === null || percent === undefined ? ""
+    : `<i class="${hot ? "hot" : ""}" style="width:${Math.min(100, percent)}%"></i>`;
+  return `<div class="row"><span class="name">${name}</span>
+    <span class="meter">${fill}</span><span class="value">${value}</span></div>`;
+}
+
+function longDate(iso) {
+  return new Date(iso + "T12:00:00").toLocaleDateString("en-GB",
+    { weekday: "long", day: "numeric", month: "long" });
+}
+
+function renderEnergy(e) {
+  const fuels = e.fuels || {};
+  if (e.last_full_day) {
+    $("cost").textContent = money(e.last_full_day.cost);
+    $("cost-note").textContent = longDate(e.last_full_day.date) +
+      (e.average_daily_cost ? " · seven-day average " + money(e.average_daily_cost) : "");
+  }
+
+  $("fuels").innerHTML = Object.entries(fuels).map(([fuel, data]) => {
+    const day = e.last_full_day && e.last_full_day.fuels ? e.last_full_day.fuels[fuel] : null;
+    const rate = data.current_rate_p ? data.current_rate_p.toFixed(2) + "p per kWh" : "";
+    const standing = data.standing_charge_p ? data.standing_charge_p.toFixed(2) + "p standing" : "";
+    return `<div class="fuel">
+      <span class="tick" style="background:var(--${fuel})"></span>
+      <span>${FUEL_NAMES[fuel]}<br><span class="detail">${[rate, standing].filter(Boolean).join(" · ")}</span></span>
+      <span style="text-align:right">${day ? money(day.cost) : "—"}<br>
+        <span class="detail">${day ? day.kwh + " kWh" : "no reading"}</span></span>
+    </div>`;
+  }).join("");
+
+  const week = e.week || [];
+  const top = Math.max(...week.map(d => d.cost), 0.01);
+  $("week").innerHTML = week.map(d => {
+    const height = Math.max(3, (d.cost / top) * 100);
+    const segments = Object.keys(fuels).map(fuel => {
+      const share = (d[fuel] || 0) / (d.cost || 1) * 100;
+      return `<span class="seg ${fuel}" style="height:${share}%"></span>`;
+    }).join("");
+    return `<div>
+      <span class="stack" style="height:${height}%" title="${d.date} · ${money(d.cost)}">${segments}</span>
+      <span class="label">${new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
+    </div>`;
+  }).join("");
+  $("week-avg").textContent = e.average_daily_cost ? "Average " + money(e.average_daily_cost) : "";
+
+  renderStrip();
+  const errors = Object.entries(fuels).filter(([, d]) => d.error)
+    .map(([fuel, d]) => FUEL_NAMES[fuel] + ": " + d.error);
+  if (e.last_error) errors.push(e.last_error);
+  $("energy-error").textContent = errors.join(" · ");
+}
+
+function renderStrip() {
+  if (!latest) return;
+  const data = (latest.energy.fuels || {})[stripFuel];
+  const day = data && data.last_full_day;
+  const strip = $("strip");
+  strip.dataset.fuel = stripFuel;
+  document.querySelectorAll("[data-strip]").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.strip === stripFuel)));
+  if (!day) {
+    strip.innerHTML = "";
+    $("strip-title").textContent = "No " + FUEL_NAMES[stripFuel].toLowerCase() + " readings yet";
+    return;
+  }
+  $("strip-title").textContent = FUEL_NAMES[stripFuel] + " through " + longDate(day.date).split(",")[0];
+  const peak = Math.max(...day.half_hours.map(h => h.kwh), 0.01);
+  strip.innerHTML = day.half_hours.map(h =>
+    `<span style="height:${Math.max(2, (h.kwh / peak) * 100)}%" title="${h.time} · ${h.kwh} kWh"></span>`
+  ).join("");
+}
+
+function renderNetwork(n) {
+  const test = n.speedtest;
+  $("speed").innerHTML = test ? `
+    <span><b>${test.down}</b><span>Mbit/s down</span></span>
+    <span><b>${test.up}</b><span>Mbit/s up</span></span>
+    <span><b>${test.ping}</b><span>ms to the test server</span></span>`
+    : `<span><b>—</b><span>${n.speedtest_error ? "Speed test failed" : "No speed test yet"}</span></span>`;
+
+  const history = n.speedtest_history || [];
+  const peak = Math.max(...history.map(h => h.down), 1);
+  $("spark").innerHTML = history.map(h =>
+    `<span style="height:${Math.max(3, (h.down / peak) * 100)}%" title="${h.at} · ${h.down} Mbit/s"></span>`).join("");
+  $("spark-note").textContent = history.length
+    ? `Download speed, last ${history.length} tests, every ${n.speedtest_every_hours} h`
+    : "Tests run automatically once the Pi has been up a minute";
+
+  const rows = [];
+  if (n.live_down_mbps !== null && n.live_down_mbps !== undefined)
+    rows.push(meterRow(n.interface || "Live traffic",
+      `${n.live_down_mbps} down · ${n.live_up_mbps} up Mbit/s`, null));
+  (n.latency || []).forEach(l => rows.push(meterRow("Ping " + l.host,
+    l.avg === null ? "no reply" : `${l.avg} ms · ${l.jitter} ms jitter${l.loss ? ` · ${l.loss}% loss` : ""}`,
+    null)));
+  $("network-rows").innerHTML = rows.join("");
+}
+
+function renderSystem(s) {
+  if (!s.reachable) {
+    $("system").innerHTML = meterRow("Stats", "Glances is not responding", null);
+    return;
+  }
+  const rows = [];
+  if (s.cpu_percent !== undefined)
+    rows.push(meterRow("Processor", s.cpu_percent + "%", s.cpu_percent, s.cpu_percent > 85));
+  if (s.cpu_temp !== undefined)
+    rows.push(meterRow("Temperature", s.cpu_temp + "°C", (s.cpu_temp / 85) * 100, s.cpu_temp > 70));
+  if (s.memory_percent !== undefined)
+    rows.push(meterRow("Memory", `${s.memory_used_gb} / ${s.memory_total_gb} GB`, s.memory_percent, s.memory_percent > 90));
+  if (s.disk_percent !== undefined)
+    rows.push(meterRow("Storage", `${s.disk_used_gb} / ${s.disk_total_gb} GB`, s.disk_percent, s.disk_percent > 90));
+  if (s.uptime) rows.push(meterRow("Running for", s.uptime, null));
+  $("system").innerHTML = rows.join("");
+}
+
+async function load() {
+  try {
+    latest = await (await fetch("/api/summary")).json();
+    renderEnergy(latest.energy);
+    renderNetwork(latest.network);
+    renderSystem(latest.system);
+    $("updated").textContent = "Updated " +
+      new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  } catch (err) {
+    $("updated").textContent = "Cannot reach the dashboard service";
+  }
+}
+
+document.querySelectorAll("[data-strip]").forEach(button =>
+  button.addEventListener("click", () => { stripFuel = button.dataset.strip; renderStrip(); }));
+
+$("refresh").addEventListener("click", async () => {
+  $("refresh").textContent = "Fetching";
+  await fetch("/api/refresh", { method: "POST" }).catch(() => {});
+  await load();
+  $("refresh").textContent = "Refresh energy";
+});
+
+$("run-speedtest").addEventListener("click", async () => {
+  $("run-speedtest").textContent = "Testing, about a minute";
+  await fetch("/api/speedtest", { method: "POST" }).catch(() => {});
+  await load();
+  $("run-speedtest").textContent = "Run speed test";
+});
+
+$("today").textContent = new Date().toLocaleDateString("en-GB",
+  { weekday: "long", day: "numeric", month: "long" });
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
