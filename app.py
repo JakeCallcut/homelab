@@ -5,6 +5,7 @@ import contextlib
 import json
 import os
 import re
+import socket
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,12 +18,14 @@ from fastapi.responses import FileResponse, JSONResponse
 MOCK = os.environ.get("MOCK", "").lower() in ("1", "true", "yes")
 API_KEY = os.environ.get("OCTOPUS_API_KEY", "")
 ACCOUNT = os.environ.get("OCTOPUS_ACCOUNT", "")
-GLANCES_URL = os.environ.get("GLANCES_URL", "http://host.docker.internal:61208").rstrip("/")
+GLANCES_URL = os.environ.get("GLANCES_URL", "http://localhost:61208").rstrip("/")
 PING_HOSTS = [h.strip() for h in os.environ.get("PING_HOSTS", "1.1.1.1,8.8.8.8").split(",") if h.strip()]
 POLL_MINUTES = int(os.environ.get("POLL_MINUTES", "30"))
 SPEEDTEST_HOURS = float(os.environ.get("SPEEDTEST_HOURS", "6"))
 GAS_UNITS = os.environ.get("GAS_UNITS", "m3").lower()          # m3 (SMETS2) or kwh (SMETS1)
 CALORIFIC_VALUE = float(os.environ.get("CALORIFIC_VALUE", "39.5"))
+SCAN_SUBNET = os.environ.get("SCAN_SUBNET", "")
+SCAN_MINUTES = int(os.environ.get("SCAN_MINUTES", "5"))
 DB_PATH = os.environ.get("DB_PATH", "/data/dashboard.db")
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "Europe/London"))
 OCTOPUS = "https://api.octopus.energy/v1"
@@ -457,6 +460,68 @@ def speedtest_history():
     return history
 
 
+_cached_devices = []
+
+
+def _detect_subnet():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        parts = ip.split(".")
+        return f"{parts[0]}.{parts[1]}.{parts[2]}.0/24"
+    except Exception:
+        return None
+
+
+async def scan_devices():
+    global _cached_devices
+    subnet = SCAN_SUBNET or _detect_subnet()
+    if not subnet:
+        return _cached_devices
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "nmap", "-sn", subnet,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=60)
+        devices = []
+        for block in re.split(r"Nmap scan report for ", out.decode()):
+            if not block.strip():
+                continue
+            lines = block.strip().split("\n")
+            m = re.match(r"(.+?) \((\d+\.\d+\.\d+\.\d+)\)", lines[0])
+            if m:
+                hostname, ip = m.group(1), m.group(2)
+            else:
+                m = re.match(r"(\d+\.\d+\.\d+\.\d+)", lines[0])
+                if not m:
+                    continue
+                hostname, ip = None, m.group(1)
+            mac = vendor = None
+            for line in lines[1:]:
+                m = re.match(r"MAC Address: ([0-9A-Fa-f:]+)(?: \((.+?)\))?", line)
+                if m:
+                    mac, vendor = m.group(1), m.group(2)
+            devices.append({"ip": ip, "mac": mac, "hostname": hostname, "vendor": vendor})
+        devices.sort(key=lambda d: tuple(int(p) for p in d["ip"].split(".")))
+        _cached_devices = devices
+        meta_set("last_scan", datetime.now(timezone.utc).isoformat())
+    except Exception as exc:
+        meta_set("scan_error", str(exc))
+    return _cached_devices
+
+
+async def scan_loop():
+    if SCAN_MINUTES <= 0:
+        return
+    await asyncio.sleep(10)
+    while True:
+        await scan_devices()
+        await asyncio.sleep(SCAN_MINUTES * 60)
+
+
 async def system_stats():
     cpu, mem, sensors, fs, net, uptime = await asyncio.gather(
         glances("cpu"), glances("mem"), glances("sensors"),
@@ -586,7 +651,18 @@ def sample_summary():
             "ping": round(random.uniform(9, 16), 1),
         })
 
+    sample_devices = [
+        {"ip": "192.168.1.1", "mac": "AA:BB:CC:00:00:01", "hostname": "router.local", "vendor": "TP-Link"},
+        {"ip": "192.168.1.12", "mac": "AA:BB:CC:00:00:02", "hostname": "jakes-mbp.local", "vendor": "Apple"},
+        {"ip": "192.168.1.15", "mac": "AA:BB:CC:00:00:03", "hostname": "jakes-iphone.local", "vendor": "Apple"},
+        {"ip": "192.168.1.20", "mac": "AA:BB:CC:00:00:04", "hostname": "living-room-tv.local", "vendor": "Samsung"},
+        {"ip": "192.168.1.25", "mac": "AA:BB:CC:00:00:05", "hostname": None, "vendor": "Amazon"},
+        {"ip": "192.168.1.50", "mac": None, "hostname": "homelab.local", "vendor": None},
+        {"ip": "192.168.1.88", "mac": "AA:BB:CC:00:00:07", "hostname": None, "vendor": "Sonos"},
+    ]
+
     return {
+        "devices": sample_devices,
         "energy": {
             "fuels": fuels,
             "week": week,
@@ -629,6 +705,7 @@ async def startup():
     if not MOCK:
         asyncio.create_task(octopus_loop())
         asyncio.create_task(speedtest_loop())
+        asyncio.create_task(scan_loop())
 
 
 @app.get("/api/summary")
@@ -637,7 +714,10 @@ async def summary():
         return JSONResponse(sample_summary())
     system, live = await system_stats()
     network = await network_stats(live)
-    return JSONResponse({"energy": energy_summary(), "system": system, "network": network})
+    return JSONResponse({
+        "energy": energy_summary(), "system": system,
+        "network": network, "devices": _cached_devices,
+    })
 
 
 @app.post("/api/refresh")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Home</title>
+<title>Jake's Homelab</title>
 <style>
   :root {
     --bg: #0c1a1f;
@@ -86,13 +86,20 @@
   button:hover, button:focus-visible { color: var(--text); border-color: var(--muted); }
   button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
   footer { color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+  .device { display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--line); gap: 0.75rem; }
+  .device:last-child { border-bottom: 0; }
+  .device .name { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .device .detail { color: var(--muted); font-size: 0.82rem; text-align: right; flex-shrink: 0; }
   .error { color: var(--warn); font-size: 0.82rem; margin-top: 0.75rem; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <p id="today">Home</p>
+  <div>
+    <p style="margin:0;font-weight:500">Jake's Homelab</p>
+    <p id="today" style="margin:0;color:var(--muted);font-size:0.88rem"></p>
+  </div>
   <button id="theme" type="button">Light</button>
 </header>
 
@@ -126,6 +133,9 @@
       <div class="scale"><span id="spark-note">Download speed over recent tests</span></div>
       <div id="network-rows" style="margin-top:0.75rem"></div>
     </div>
+
+    <h2>Network devices <span id="device-count" style="font-weight:400;color:var(--muted)"></span></h2>
+    <div class="panel" id="devices"><p style="color:var(--muted);font-size:0.88rem;margin:0">Scanning</p></div>
 
     <h2>This machine</h2>
     <div class="panel" id="system"></div>
@@ -268,6 +278,22 @@ function renderNetwork(n) {
   $("network-rows").innerHTML = rows.join("");
 }
 
+function renderDevices(devices) {
+  if (!devices || !devices.length) {
+    $("device-count").textContent = "";
+    $("devices").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">No devices found yet</p>';
+    return;
+  }
+  $("device-count").textContent = "· " + devices.length;
+  $("devices").innerHTML = devices.map(d => {
+    const name = d.hostname ? d.hostname.replace(/\.local$/, "") : d.ip;
+    const vendor = d.vendor || "";
+    const tip = d.hostname ? d.hostname + " (" + d.ip + ")" : d.ip;
+    return '<div class="device" title="' + tip + '"><span class="name">' + name +
+      '</span><span class="detail">' + vendor + '</span></div>';
+  }).join("");
+}
+
 function renderSystem(s) {
   if (!s.reachable) {
     $("system").innerHTML = meterRow("Stats", "Glances is not responding", null);
@@ -291,6 +317,7 @@ async function load() {
     latest = await (await fetch("/api/summary")).json();
     renderEnergy(latest.energy);
     renderNetwork(latest.network);
+    renderDevices(latest.devices);
     renderSystem(latest.system);
     $("updated").textContent = "Updated " +
       new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
