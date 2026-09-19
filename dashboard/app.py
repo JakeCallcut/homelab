@@ -26,6 +26,8 @@ GAS_UNITS = os.environ.get("GAS_UNITS", "m3").lower()          # m3 (SMETS2) or 
 CALORIFIC_VALUE = float(os.environ.get("CALORIFIC_VALUE", "39.5"))
 SCAN_SUBNET = os.environ.get("SCAN_SUBNET", "")
 SCAN_MINUTES = int(os.environ.get("SCAN_MINUTES", "5"))
+MONITOR_URLS = [u.strip() for u in os.environ.get("MONITOR_URLS", "https://www.jakecallcut.dev").split(",") if u.strip()]
+MONITOR_MINUTES = int(os.environ.get("MONITOR_MINUTES", "5"))
 WEATHER_LAT = float(os.environ.get("WEATHER_LAT", "55.9533"))
 WEATHER_LON = float(os.environ.get("WEATHER_LON", "-3.1883"))
 WEATHER_LOCATION = os.environ.get("WEATHER_LOCATION", "Edinburgh")
@@ -575,6 +577,38 @@ async def weather_loop():
         await asyncio.sleep(WEATHER_MINUTES * 60)
 
 
+# --------------------------------------------------------- website monitor
+
+_cached_websites = []
+
+
+async def check_url(client, url):
+    try:
+        start = asyncio.get_event_loop().time()
+        r = await client.get(url, follow_redirects=True, timeout=10)
+        ms = round((asyncio.get_event_loop().time() - start) * 1000)
+        return {"url": url, "up": 200 <= r.status_code < 400, "status": r.status_code, "response_ms": ms}
+    except Exception:
+        return {"url": url, "up": False, "status": None, "response_ms": None}
+
+
+async def check_websites():
+    global _cached_websites
+    if not MONITOR_URLS:
+        return _cached_websites
+    async with httpx.AsyncClient() as client:
+        _cached_websites = list(await asyncio.gather(*(check_url(client, url) for url in MONITOR_URLS)))
+    return _cached_websites
+
+
+async def monitor_loop():
+    if not MONITOR_URLS:
+        return
+    while True:
+        await check_websites()
+        await asyncio.sleep(MONITOR_MINUTES * 60)
+
+
 async def system_stats():
     cpu, mem, sensors, fs, net, uptime = await asyncio.gather(
         glances("cpu"), glances("mem"), glances("sensors"),
@@ -730,9 +764,14 @@ def sample_summary():
         {"ip": "192.168.1.88", "mac": "AA:BB:CC:00:00:07", "hostname": None, "vendor": "Sonos"},
     ]
 
+    sample_websites = [
+        {"url": "https://www.jakecallcut.dev", "up": True, "status": 200, "response_ms": 142},
+    ]
+
     return {
         "weather": sample_weather,
         "devices": sample_devices,
+        "websites": sample_websites,
         "energy": {
             "fuels": fuels,
             "week": week,
@@ -777,6 +816,7 @@ async def startup():
         asyncio.create_task(speedtest_loop())
         asyncio.create_task(scan_loop())
         asyncio.create_task(weather_loop())
+        asyncio.create_task(monitor_loop())
 
 
 @app.get("/api/summary")
@@ -788,7 +828,7 @@ async def summary():
     return JSONResponse({
         "energy": energy_summary(), "system": system,
         "network": network, "devices": _cached_devices,
-        "weather": _cached_weather,
+        "weather": _cached_weather, "websites": _cached_websites,
     })
 
 
