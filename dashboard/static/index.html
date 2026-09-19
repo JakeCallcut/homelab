@@ -98,6 +98,9 @@
   .forecast .lo { font-size: 0.8rem; color: var(--muted); }
   .site { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); gap: 0.75rem; }
   .site:last-child { border-bottom: 0; }
+  .site .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex-shrink: 0; }
+  .site .dot.up { background: var(--system); }
+  .site .dot.down { background: var(--warn); }
   .site .url { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .site .status { font-size: 0.82rem; flex-shrink: 0; }
   .site .up { color: var(--system); }
@@ -350,7 +353,7 @@ function renderWebsites(sites) {
   $("websites").innerHTML = sites.map(s => {
     const cls = s.up ? "up" : "down";
     const label = s.up ? s.response_ms + " ms" : "Down";
-    return '<div class="site"><span class="url">' + s.url +
+    return '<div class="site"><span class="dot ' + cls + '"></span><span class="url">' + s.url +
       '</span><span class="status ' + cls + '">' + label + '</span></div>';
   }).join("");
 }
