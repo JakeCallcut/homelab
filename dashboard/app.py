@@ -12,7 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 MOCK = os.environ.get("MOCK", "").lower() in ("1", "true", "yes")
@@ -26,7 +26,7 @@ GAS_UNITS = os.environ.get("GAS_UNITS", "m3").lower()          # m3 (SMETS2) or 
 CALORIFIC_VALUE = float(os.environ.get("CALORIFIC_VALUE", "39.5"))
 SCAN_SUBNET = os.environ.get("SCAN_SUBNET", "")
 SCAN_MINUTES = int(os.environ.get("SCAN_MINUTES", "5"))
-MONITOR_URLS = [u.strip() for u in os.environ.get("MONITOR_URLS", "https://www.jakecallcut.dev").split(",") if u.strip()]
+MONITOR_URLS = [u.strip() for u in os.environ.get("MONITOR_URLS", "https://www.jakecallcut.dev, https://www.rachelgrosse.studio").split(",") if u.strip()]
 MONITOR_MINUTES = int(os.environ.get("MONITOR_MINUTES", "5"))
 WEATHER_LAT = float(os.environ.get("WEATHER_LAT", "55.9533"))
 WEATHER_LON = float(os.environ.get("WEATHER_LON", "-3.1883"))
@@ -765,7 +765,7 @@ def sample_summary():
     ]
 
     sample_websites = [
-        {"url": "https://www.jakecallcut.dev", "up": True, "status": 200, "response_ms": 142},
+        {"url": u, "up": True, "status": 200, "response_ms": 142} for u in MONITOR_URLS
     ]
 
     return {
@@ -844,6 +844,18 @@ async def speedtest_now():
     if MOCK:
         return {"status": "ok"}
     return {"status": "ok" if await run_speedtest() else "failed"}
+
+
+@app.get("/api/scratchpad")
+async def scratchpad_get():
+    return {"text": meta_get("scratchpad", "")}
+
+
+@app.post("/api/scratchpad")
+async def scratchpad_set(request: Request):
+    body = await request.json()
+    meta_set("scratchpad", body.get("text", ""))
+    return {"status": "ok"}
 
 
 @app.get("/healthz")
