@@ -1,9 +1,6 @@
 # Jake's Homelab
 
-Electricity and gas costs from Octopus, Pi system stats, and broadband speed tests, on one
-page. Runs on the Pi, reachable from anywhere over Tailscale.
-
-First-time build instructions are in `SETUP.md`. This file is for using it.
+Dashboard for Raspberry Pi 5 Homelab, Electricity and gas costs from Octopus, Pi system stats, network overview, and broadband speed tests, on one page. Reachable from anywhere over Tailscale.
 
 ---
 
@@ -14,38 +11,7 @@ First-time build instructions are in `SETUP.md`. This file is for using it.
 | At home | http://homelab.local:8080 |
 | Anywhere, with Tailscale on | http://*pi-tailscale-ip*:8080 |
 
-Find the Tailscale address with `tailscale ip -4` on the Pi. Worth bookmarking on your
-phone home screen, since the page is built for a narrow screen.
-
-The theme button in the top right switches light and dark. The choice is saved per device,
-so your phone and laptop can differ.
-
-## Reading the page
-
-**The big number** is the total cost of the most recent complete day, electricity plus gas,
-including both standing charges. It is not today: smart meter readings reach Octopus about
-a day late, so the page shows the last day it has full data for.
-
-**The two rows underneath** split that figure by fuel, with the current unit rate and
-standing charge for each.
-
-**The weekly bars** are daily totals with electricity and gas stacked, most recent on the
-right. The average is at the right of the caption line.
-
-**The strip** is half-hourly usage for the last full day, midnight to midnight. Switch
-between electricity and gas with the two buttons. Hovering a bar shows the time and kWh.
-
-**Broadband** shows the last automatic speed test, a bar history of recent download speeds,
-live throughput on the Pi's interface, and ping to each host with jitter and packet loss.
-Live throughput is the Pi's own traffic, not the whole house.
-
-**This machine** is processor load, temperature, memory, storage and uptime. The
-temperature bar turns red above 70°C and memory above 90%.
-
-**The two buttons at the bottom** force an energy refresh and run a speed test on demand.
-The speed test takes about a minute and saturates your connection while it runs.
-
-## Everyday commands
+## Maintenance commands
 
 Run these from `~/homelab` on the Pi.
 
@@ -85,7 +51,7 @@ that fetches or calculates is in `dashboard/app.py`.
 
 ```bash
 cd ~/homelab
-git pull                               # if you edit on the MacBook and push
+git pull                              
 docker compose up -d --build
 ```
 
