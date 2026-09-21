@@ -10,6 +10,7 @@ services:
       - DB_PATH=/data/dashboard.db
     volumes:
       - ./data:/data
+      - /var/run/dbus:/var/run/dbus:ro
     cap_add:
       - NET_RAW
       - NET_ADMIN

@@ -416,11 +416,24 @@ async def run_speedtest():
     """Broadband speed test. Returns the stored row, or None if it could not run."""
     try:
         proc = await asyncio.create_subprocess_exec(
-            "speedtest", "--format=json", "--accept-license",
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            "speedtest", "--format=json", "--accept-license", "--accept-gdpr",
+            "--progress=no",
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
-        out, _ = await asyncio.wait_for(proc.communicate(), timeout=180)
-        result = json.loads(out.decode())
+        out, err = await asyncio.wait_for(proc.communicate(), timeout=180)
+        if proc.returncode != 0:
+            msg = err.decode().strip() or out.decode().strip() or f"exit code {proc.returncode}"
+            meta_set("speedtest_error", msg)
+            return None
+        raw = out.decode().strip()
+        # --format=json should emit a single object, but some versions
+        # mix in progress lines — grab the last complete JSON object.
+        for line in reversed(raw.splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                raw = line
+                break
+        result = json.loads(raw)
         row = (
             datetime.now(timezone.utc).isoformat(),
             round(result["download"]["bandwidth"] * 8 / 1e6, 2),
@@ -481,6 +494,23 @@ def _detect_subnet():
         return None
 
 
+async def _resolve_mdns(ip):
+    """Resolve an IP to a hostname via mDNS (host's Avahi daemon over D-Bus)."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "avahi-resolve-address", ip,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=5)
+        if proc.returncode == 0:
+            parts = out.decode().strip().split("\t")
+            if len(parts) >= 2:
+                return parts[1].strip()
+    except Exception:
+        pass
+    return None
+
+
 async def scan_devices():
     global _cached_devices
     subnet = SCAN_SUBNET or _detect_subnet()
@@ -516,6 +546,13 @@ async def scan_devices():
                 except (socket.herror, socket.gaierror, OSError):
                     pass
             devices.append({"ip": ip, "mac": mac, "hostname": hostname, "vendor": vendor})
+        # Resolve remaining hostnames via mDNS in parallel
+        unresolved = [(i, devices[i]["ip"]) for i in range(len(devices)) if not devices[i]["hostname"]]
+        if unresolved:
+            names = await asyncio.gather(*(_resolve_mdns(ip) for _, ip in unresolved))
+            for (i, _), name in zip(unresolved, names):
+                if name:
+                    devices[i]["hostname"] = name
         devices.sort(key=lambda d: tuple(int(p) for p in d["ip"].split(".")))
         _cached_devices = devices
         meta_set("last_scan", datetime.now(timezone.utc).isoformat())
@@ -635,12 +672,15 @@ async def system_stats():
                     stats["cpu_temp"] = round(float(sensor.get("value")), 1)
                     break
     if isinstance(fs, list):
-        for disk in fs:
-            if disk.get("mnt_point") == "/":
-                stats["disk_percent"] = round(disk.get("percent", 0), 1)
-                stats["disk_used_gb"] = round(disk.get("used", 0) / 1e9, 1)
-                stats["disk_total_gb"] = round(disk.get("size", 0) / 1e9, 1)
-                break
+        # Prefer the mount at "/"; fall back to the largest real filesystem.
+        real = [d for d in fs if d.get("size", 0) > 0
+                and d.get("fs_type", "") not in ("tmpfs", "devtmpfs", "squashfs", "overlay")]
+        root = next((d for d in fs if d.get("mnt_point") == "/"), None)
+        disk = root or (max(real, key=lambda d: d["size"]) if real else None)
+        if disk:
+            stats["disk_percent"] = round(disk.get("percent", 0), 1)
+            stats["disk_used_gb"] = round(disk.get("used", 0) / 1e9, 1)
+            stats["disk_total_gb"] = round(disk.get("size", 0) / 1e9, 1)
     if uptime:
         stats["uptime"] = uptime if isinstance(uptime, str) else uptime.get("seconds")
 
