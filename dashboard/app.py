@@ -416,16 +416,16 @@ async def run_speedtest():
     """Broadband speed test. Returns the stored row, or None if it could not run."""
     try:
         proc = await asyncio.create_subprocess_exec(
-            "speedtest-cli", "--json", "--secure",
+            "speedtest", "--format=json", "--accept-license",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         )
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=180)
         result = json.loads(out.decode())
         row = (
             datetime.now(timezone.utc).isoformat(),
-            round(result["download"] / 1e6, 2),
-            round(result["upload"] / 1e6, 2),
-            round(result.get("ping", 0), 1),
+            round(result["download"]["bandwidth"] * 8 / 1e6, 2),
+            round(result["upload"]["bandwidth"] * 8 / 1e6, 2),
+            round(result["ping"]["latency"], 1),
         )
         with db() as conn:
             conn.execute("INSERT OR REPLACE INTO speedtest VALUES (?, ?, ?, ?)", row)
@@ -510,6 +510,11 @@ async def scan_devices():
                 m = re.match(r"MAC Address: ([0-9A-Fa-f:]+)(?: \((.+?)\))?", line)
                 if m:
                     mac, vendor = m.group(1), m.group(2)
+            if not hostname:
+                try:
+                    hostname = socket.gethostbyaddr(ip)[0]
+                except (socket.herror, socket.gaierror, OSError):
+                    pass
             devices.append({"ip": ip, "mac": mac, "hostname": hostname, "vendor": vendor})
         devices.sort(key=lambda d: tuple(int(p) for p in d["ip"].split(".")))
         _cached_devices = devices

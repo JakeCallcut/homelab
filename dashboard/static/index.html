@@ -494,7 +494,13 @@ $("scratchpad").addEventListener("input", () => {
   }, 500);
 });
 $("scratch-copy").addEventListener("click", () => {
-  navigator.clipboard.writeText($("scratchpad").value);
+  const ta = $("scratchpad");
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(ta.value);
+  } else {
+    ta.select();
+    document.execCommand("copy");
+  }
   $("scratch-copy").textContent = "Copied";
   setTimeout(() => { $("scratch-copy").textContent = "Copy"; }, 1500);
 });

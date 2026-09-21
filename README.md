@@ -10,6 +10,7 @@ Dashboard for Raspberry Pi 5 Homelab, Electricity and gas costs from Octopus, Pi
 | --- | --- |
 | At home | http://homelab.local:8080 |
 | Anywhere, with Tailscale on | http://*pi-tailscale-ip*:8080 |
+| Anywhere, with MagicDNS | http://homelab:8080|
 
 ## Maintenance commands
 
