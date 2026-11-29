@@ -4,226 +4,328 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jake's Homelab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
+  /* Colours. Dark is the default; light applies when the theme button is set to light. */
   :root {
-    --bg: #0c1a1f;
-    --surface: #13262c;
-    --line: #1f3a42;
-    --text: #e6eff0;
-    --muted: #86a3a9;
-    --electricity: #ffb547;
-    --gas: #7fb4ff;
-    --system: #4fd1c5;
-    --warn: #ff7a6b;
+    --bg: #0b0b0d;
+    --surface: #1c1c1f;
+    --raised: #232327;
+    --border: #34343a;
+    --line: #2a2a2f;
+    --text: #efeee6;
+    --soft: #d3d2ca;
+    --muted: #8f8e88;
+    --active: #2c2c31;
+    --accent: #4f6488;
+    --gas: #b1b0a6;
+    --good: #9fd9a8;
+    --warn: #e8c27a;
+    --bad: #ff8a80;
+    /* heatmap, from no reading (r0) through low (r1) to high (r6) */
+    --r0: #26262a; --r1: #e4e3dc; --r2: #c9c8bf; --r3: #a9a89e; --r4: #7d8aa3; --r5: #5d6f91; --r6: #44577a;
+    color-scheme: dark;
   }
   :root[data-theme="light"] {
-    --bg: #f6f7f5;
-    --surface: #ffffff;
-    --line: #e1e6e4;
-    --text: #14262b;
-    --muted: #5d7379;
-    --electricity: #b5690c;
-    --gas: #2563a8;
-    --system: #0f766e;
-    --warn: #b23c2e;
+    --bg: #d9d8d0;
+    --surface: #f4f3ee;
+    --raised: #eae9e3;
+    --border: #cfcec5;
+    --line: #dcdbd3;
+    --text: #141416;
+    --soft: #2f2f33;
+    --muted: #5f5e58;
+    --active: #e2e1da;
+    --gas: #8f8e86;
+    --good: #2f6b3a;
+    --warn: #8a5a12;
+    --bad: #a3352a;
+    --r0: #e2e1da; --r1: #cfd5e0; --r2: #aab6cb; --r3: #8496b5; --r4: #5f769b; --r5: #4a5f84; --r6: #33445f;
+    color-scheme: light;
   }
+
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
-    padding: 1.25rem 1.25rem 3rem;
+    padding: 24px;
     background: var(--bg);
     color: var(--text);
-    font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 400 13px/1.5 "Space Mono", ui-monospace, Menlo, Consolas, monospace;
     font-variant-numeric: tabular-nums;
-    max-width: 64rem;
-    margin-inline: auto;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
-  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2rem; gap: 1rem; }
-  header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
-  h2 { font-size: 0.95rem; font-weight: 500; margin: 0 0 0.9rem; }
-  .layout { display: grid; gap: 2.75rem; }
-  @media (min-width: 62rem) {
-    .layout { grid-template-columns: 1.35fr 1fr; gap: 3rem; align-items: start; }
+  button, textarea { font: inherit; color: inherit; }
+  .caps { text-transform: uppercase; letter-spacing: 0.08em; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; color: var(--muted); }
+
+  .app { max-width: 1392px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+
+  /* Icon rail: a column on wide screens, a row on phones (it wraps). */
+  .rail { flex: 1 1 72px; background: var(--surface); padding: 12px; display: flex; flex-wrap: wrap;
+          align-content: flex-start; justify-content: center; gap: 6px; }
+  .rail .logo { width: 44px; height: 44px; margin-bottom: 12px; background: var(--accent); color: #fff;
+                display: flex; align-items: center; justify-content: center; }
+  .rail a { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+  .rail a:hover, .rail a:focus-visible, .rail a[aria-current] { background: var(--active); color: var(--text); }
+
+  main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .top .title { display: flex; flex-direction: column; margin-right: auto; }
+  h1 { margin: 0; font-size: 22px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid var(--border);
+         background: var(--surface); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer;
+         transition: border-color 0.15s ease; }
+  .btn:hover, .btn:focus-visible { border-color: var(--muted); }
+  .btn:disabled { cursor: progress; opacity: 0.7; }
+  .icon-btn { width: 44px; padding: 0; justify-content: center; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--border);
+          background: var(--surface); font-size: 12px; color: var(--soft); text-transform: uppercase; letter-spacing: 0.08em; }
+  .dot { display: inline-block; width: 7px; height: 7px; flex: none; background: var(--muted); }
+  .dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+  .card { background: var(--surface); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0; scroll-margin-top: 16px; }
+  .card h2, .label { margin: 0; font-size: 12px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; }
+  .card h2.lg { font-size: 14px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .big { font-size: 48px; line-height: 1.05; }
+  .figure { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .delta { font-size: 12px; color: var(--muted); }
+  .delta.good { color: var(--good); } .delta.warn { color: var(--warn); } .delta.bad { color: var(--bad); }
+
+  .cols { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  .col-main { flex: 2 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .col-side { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 18px; }
+  .pair > .card { flex: 1 1 280px; }
+
+  /* Energy */
+  .energy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border);
+           background: var(--raised); font-size: 12px; color: var(--soft); }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); background: var(--raised); margin-left: auto; }
+  .seg button { height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-size: 12px;
+                text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--active); color: var(--text); }
+  .heat-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; padding-top: 6px; }
+  .heat { flex: 1 1 460px; min-width: 0; }
+  .heat-grid { display: grid; grid-template-columns: 40px repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; }
+  .heat-grid .day { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+  .cell { aspect-ratio: 1; background: var(--r0); }
+  .cell:hover { outline: 2px solid var(--muted); outline-offset: 1px; }
+  .cell.peak { outline: 2px solid var(--text); outline-offset: 1px; }
+  .heat-axis { display: flex; justify-content: space-between; margin: 10px 0 0 43px; font-size: 12px; color: var(--muted); }
+  .readout { margin-top: 12px; min-height: 1.5em; font-size: 12px; color: var(--soft); }
+  .legend { flex: 0 0 180px; border: 1px solid var(--border); padding: 12px 14px; background: var(--raised);
+            display: flex; flex-direction: column; gap: 7px; color: var(--soft); font-size: 12px; }
+  .legend span { display: flex; align-items: center; gap: 10px; }
+  .swatch { width: 12px; height: 12px; flex: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px;
+           padding-top: 14px; border-top: 1px solid var(--line); }
+  .stat { display: flex; gap: 10px; align-items: center; }
+  .stat .tick { width: 4px; height: 44px; flex: none; }
+  .stat b { display: block; font-size: 16px; font-weight: 400; }
+
+  .week { display: flex; gap: 10px; align-items: flex-end; height: 150px; }
+  .week > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-height: 3px; }
+  .stack .g { background: var(--gas); }
+  .stack .e { background: var(--accent); flex: 1; }
+  .week .lbl { font-size: 12px; color: var(--muted); text-align: center; text-transform: uppercase; }
+  .keys { display: flex; gap: 16px; font-size: 12px; }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .key i { width: 8px; height: 8px; }
+
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0;
+         border-top: 1px solid var(--line); font-size: 13px; }
+  .row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { display: flex; gap: 10px; flex: none; font-size: 12px; color: var(--muted); }
+  .subhead { margin-top: 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* Broadband chart */
+  .chart { position: relative; height: 120px; margin-top: 30px; }
+  .chart svg { display: block; width: 100%; height: 120px; overflow: visible; }
+  .chart .area { fill: var(--accent); opacity: 0.14; }
+  .chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .chart .guide { position: absolute; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); opacity: 0.35; }
+  .chart .mark { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: var(--surface); border: 2px solid var(--text); }
+  .chart .tip { position: absolute; transform: translate(-50%, -44px); padding: 5px 10px; white-space: nowrap;
+                background: var(--raised); border: 1px solid var(--border); font-size: 12px; }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+  /* Hardware */
+  .metric { display: flex; flex-direction: column; gap: 7px; }
+  .metric .head { font-size: 13px; }
+  .segs { display: flex; gap: 3px; }
+  .segs i { flex: 1; height: 16px; background: var(--line); }
+  .segs i.on { background: var(--accent); }
+  .segs i.hot { background: var(--warn); }
+
+  .site-bar { display: block; height: 4px; background: var(--accent); opacity: 0.75; }
+  .forecast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: auto;
+              padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+  .forecast > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .forecast .cond { font-size: 11px; color: var(--muted); min-height: 32px; }
+
+  .music { display: flex; align-items: center; gap: 16px; margin-top: auto; }
+  .play { width: 52px; height: 52px; flex: none; border: 0; background: var(--accent); color: #fff;
+          display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .play:disabled { cursor: progress; opacity: 0.7; }
+  .music .track { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  textarea { width: 100%; min-height: 5rem; resize: vertical; background: var(--raised); border: 1px solid var(--border);
+             padding: 12px 14px; font-size: 13px; }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+  .error { color: var(--bad); font-size: 12px; }
+  .error:empty { display: none; }
+  .empty { color: var(--muted); font-size: 13px; margin: 0; }
+
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    .big { font-size: 40px; }
+    .legend { flex: 1 1 100%; }
+    .seg { margin-left: 0; }
   }
-  .hero { font-size: clamp(2.8rem, 11vw, 4.25rem); line-height: 1; font-weight: 500; letter-spacing: -0.02em; }
-  .hero-note { color: var(--muted); font-size: 0.9rem; margin-top: 0.55rem; }
-  .fuels { display: grid; gap: 0.5rem; margin-top: 1.4rem; }
-  .fuel { display: grid; grid-template-columns: 0.35rem 1fr auto; gap: 0.75rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-  .fuel .tick { width: 0.35rem; height: 1.1rem; border-radius: 1px; align-self: center; }
-  .fuel .detail { color: var(--muted); font-size: 0.85rem; }
-  .week { display: flex; gap: 0.45rem; align-items: flex-end; height: 7.5rem; margin: 2rem 0 0.5rem; }
-  .week > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
-  .week .stack { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; border-radius: 2px 2px 0 0; overflow: hidden; }
-  .week .seg { display: block; min-height: 0; }
-  .week .seg.electricity { background: var(--electricity); }
-  .week .seg.gas { background: var(--gas); }
-  .week .label { font-size: 0.75rem; color: var(--muted); text-align: center; padding-top: 0.4rem; }
-  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.78rem; }
-  .strip { display: flex; gap: 1px; height: 3.5rem; align-items: flex-end; margin-top: 0.5rem; }
-  .strip span { flex: 1; min-height: 1px; background: var(--electricity); }
-  .strip[data-fuel="gas"] span { background: var(--gas); }
-  .panel { background: var(--surface); border-radius: 12px; padding: 1.1rem 1.25rem; margin-bottom: 1.75rem; }
-  .row { display: grid; grid-template-columns: 7rem 1fr auto; gap: 0.75rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
-  .row:last-child { border-bottom: 0; }
-  .row .name { color: var(--muted); font-size: 0.88rem; }
-  .row .value { font-size: 0.92rem; }
-  .meter { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: var(--system); }
-  .meter i.hot { background: var(--warn); }
-  .dials { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-  .dial { display: flex; flex-direction: column; align-items: center; padding: 0.75rem 0 0.25rem; }
-  .dial svg { width: 100%; max-width: 7rem; }
-  .dial .dial-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem; }
-  .dial .dial-value { font-size: 0.88rem; font-weight: 500; margin-top: 0.1rem; }
-  .uptime-row { text-align: center; padding-top: 0.5rem; border-top: 1px solid var(--line); margin-top: 0.25rem; font-size: 0.85rem; color: var(--muted); }
-  .uptime-row span { color: var(--text); }
-  #scratchpad { width: 100%; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem; font: inherit; font-size: 0.88rem; resize: vertical; min-height: 5rem; }
-  #scratchpad:focus { outline: none; border-color: var(--system); }
-  #scratchpad::placeholder { color: var(--muted); }
-  .speed { display: flex; gap: 2rem; align-items: baseline; flex-wrap: wrap; }
-  .speed b { font-size: 1.9rem; font-weight: 500; display: block; line-height: 1.1; }
-  .speed span { color: var(--muted); font-size: 0.8rem; }
-  .spark { display: flex; gap: 2px; align-items: flex-end; height: 2.5rem; margin: 1rem 0 0.35rem; }
-  .spark span { flex: 1; background: var(--system); opacity: 0.45; min-height: 1px; border-radius: 1px 1px 0 0; }
-  .spark span:last-child { opacity: 1; }
-  .controls { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-  button {
-    font: inherit; font-size: 0.8rem; color: var(--muted); background: none;
-    border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer;
-    transition: color 0.15s ease, border-color 0.15s ease;
-  }
-  button:hover, button:focus-visible { color: var(--text); border-color: var(--muted); }
-  button[aria-pressed="true"] { color: var(--text); border-color: var(--muted); }
-  footer { color: var(--muted); font-size: 0.8rem; margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-  .weather-now { display: flex; gap: 1.25rem; align-items: baseline; flex-wrap: wrap; }
-  .weather-now .temp { font-size: 2rem; font-weight: 500; line-height: 1; }
-  .weather-now .condition { color: var(--muted); font-size: 0.92rem; }
-  .weather-detail { color: var(--muted); font-size: 0.85rem; margin-top: 0.5rem; }
-  .forecast { display: flex; gap: 0.25rem; margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.75rem; }
-  .forecast > div { flex: 1; text-align: center; }
-  .forecast .day { font-size: 0.8rem; color: var(--muted); }
-  .forecast .cond { font-size: 0.75rem; color: var(--muted); margin: 0.15rem 0; }
-  .forecast .hi { font-size: 0.92rem; }
-  .forecast .lo { font-size: 0.8rem; color: var(--muted); }
-  .site { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); gap: 0.75rem; }
-  .site:last-child { border-bottom: 0; }
-  .site .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex-shrink: 0; }
-  .site .dot.up { background: var(--system); }
-  .site .dot.down { background: var(--warn); }
-  .site .url { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .site .status { font-size: 0.82rem; flex-shrink: 0; }
-  .site .up { color: var(--system); }
-  .site .down { color: var(--warn); }
-  #net-status { display: flex; gap: 0.6rem; align-items: center; padding-bottom: 0.6rem; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
-  #net-status .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; flex-shrink: 0; }
-  #net-status .dot.up { background: var(--system); }
-  #net-status .dot.down { background: var(--warn); }
-  #net-status .info { color: var(--muted); margin-left: auto; font-size: 0.82rem; }
-  .device { display: flex; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--line); gap: 0.75rem; }
-  .device:last-child { border-bottom: 0; }
-  .device .name { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .device .ip { color: var(--muted); font-size: 0.82rem; margin-left: auto; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-  .device .vendor { color: var(--muted); font-size: 0.82rem; flex-shrink: 0; min-width: 3.5rem; text-align: right; }
-  .music { display: flex; align-items: center; gap: 1rem; }
-  #music-toggle { width: 2.75rem; height: 2.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text); }
-  #music-toggle[aria-pressed="true"] { border-color: var(--system); color: var(--system); }
-  .music .track { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; }
-  .music .state { color: var(--muted); font-size: 0.82rem; }
-  .error { color: var(--warn); font-size: 0.82rem; margin-top: 0.75rem; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1 style="margin:0;font-weight:500">Jake's Homelab</h1>
-    <p id="today" style="margin:0;color:var(--muted);font-size:0.88rem"></p>
-  </div>
-  <button id="theme" type="button" style="display:inline-flex;align-items:center;padding:0.35rem"></button>
-</header>
+<div class="app">
+  <nav class="rail" aria-label="Sections">
+    <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="5.5" height="5.5"/><rect x="13.5" y="5" width="5.5" height="5.5"/><rect x="5" y="13.5" width="5.5" height="5.5"/><rect x="13.5" y="13.5" width="5.5" height="5.5"/></svg></span>
+    <a href="#top" aria-label="Dashboard" title="Dashboard" aria-current="page"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></a>
+    <a href="#energy" aria-label="Energy" title="Energy"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/></svg></a>
+    <a href="#broadband" aria-label="Broadband" title="Broadband"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg></a>
+    <a href="#network" aria-label="Network" title="Network"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg></a>
+    <a href="#hardware" aria-label="Hardware" title="Hardware"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></a>
+    <a href="#weather" aria-label="Weather" title="Weather"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z"/></svg></a>
+    <a href="#music" aria-label="Music" title="Music"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></a>
+    <a href="#scratch" aria-label="Scratchpad" title="Scratchpad"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg></a>
+  </nav>
 
-<div class="layout">
-  <section>
-    <h2>Energy</h2>
-    <div class="hero" id="cost">&mdash;</div>
-    <div class="hero-note" id="cost-note">Waiting for the first reading.</div>
-    <div class="fuels" id="fuels"></div>
-
-    <div class="week" id="week"></div>
-    <div class="scale"><span>Daily cost, last seven days</span><span id="week-avg"></span></div>
-
-    <div style="margin-top:2rem">
-      <div class="controls" style="margin-bottom:0.6rem">
-        <h2 style="margin:0;flex:1" id="strip-title">Through the day</h2>
-        <button type="button" data-strip="electricity" aria-pressed="true">Electricity</button>
-        <button type="button" data-strip="gas" aria-pressed="false">Gas</button>
+  <main id="top">
+    <header class="top">
+      <div class="title">
+        <h1 id="greeting">Homelab</h1>
+        <span class="muted" id="today"></span>
       </div>
-      <div class="strip" id="strip" data-fuel="electricity"></div>
-      <div class="scale"><span>00:00</span><span>12:00</span><span>24:00</span></div>
-    </div>
-    <div class="error" id="energy-error"></div>
+      <button class="btn" id="refresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg><span>Refresh energy</span></button>
+      <button class="btn" id="run-speedtest" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4.5 17a8.5 8.5 0 1 1 15 0M12 13l4-4"/></svg><span>Run speed test</span></button>
+      <button class="btn icon-btn" id="theme" type="button"></button>
+    </header>
 
-    <div style="margin-top:2.5rem">
-    <h2>Broadband</h2>
-    <div class="panel">
-      <div class="speed" id="speed"></div>
-      <div class="spark" id="spark"></div>
-      <div class="scale"><span id="spark-note">Download speed over recent tests</span></div>
-      <div id="network-rows" style="margin-top:0.75rem"></div>
-    </div>
-    </div>
+    <div class="chips" id="chips"></div>
 
-    <h2>Scratchpad <button id="scratch-copy" type="button" style="float:right;font-size:0.78rem;padding:0.2rem 0.6rem">Copy</button></h2>
-    <div class="panel">
-      <textarea id="scratchpad" rows="5" placeholder="Paste anything here — visible on the whole network"></textarea>
-    </div>
-  </section>
+    <div class="kpis" id="kpis"></div>
 
-  <section>
-    <h2 id="weather-title">Weather</h2>
-    <div class="panel" id="weather"><p style="color:var(--muted);font-size:0.88rem;margin:0">Loading</p></div>
+    <div class="cols">
+      <div class="col-main">
+        <section class="card" id="energy">
+          <div class="energy-head">
+            <h2 class="lg" id="heat-title">Energy, hour by hour</h2>
+            <span class="badge" id="sync-badge"><span class="dot"></span>Waiting for Octopus</span>
+            <div class="seg" role="group" aria-label="Fuel">
+              <button type="button" data-fuel="electricity" aria-pressed="true">Electricity</button>
+              <button type="button" data-fuel="gas" aria-pressed="false">Gas</button>
+            </div>
+          </div>
+          <span class="muted" id="heat-meta"></span>
+          <div class="heat-wrap">
+            <div class="heat">
+              <div class="heat-grid" id="heat-grid"></div>
+              <div class="heat-axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+              <div class="readout" id="readout" aria-live="polite"></div>
+            </div>
+            <div class="legend" id="legend"></div>
+          </div>
+          <div class="stats" id="energy-stats"></div>
+          <div class="error" id="energy-error"></div>
+        </section>
 
-    <h2>Network <span id="device-count" style="font-weight:400;color:var(--muted)"></span></h2>
-    <div class="panel">
-      <div id="net-status"></div>
-      <div id="devices" style="margin-top:0.5rem"></div>
-    </div>
-
-    <h2>Website Monitor</h2>
-    <div class="panel" id="websites"><p style="color:var(--muted);font-size:0.88rem;margin:0">Checking</p></div>
-
-    <h2>Music</h2>
-    <div class="panel">
-      <div class="music">
-        <button id="music-toggle" type="button" aria-pressed="false" aria-label="Play music"></button>
-        <div style="min-width:0">
-          <div class="track" id="music-track">Nothing playing</div>
-          <div class="state" id="music-state">Plays the music folder on the Bluetooth speaker</div>
+        <div class="pair">
+          <section class="card">
+            <div class="head"><h2>Last seven days</h2><span class="small" id="week-avg"></span></div>
+            <div class="week" id="week"></div>
+            <div class="keys">
+              <span class="key"><i style="background:var(--accent)"></i>Electricity</span>
+              <span class="key"><i style="background:var(--gas)"></i>Gas</span>
+            </div>
+          </section>
+          <section class="card" id="weather">
+            <div class="head"><h2 id="weather-title">Weather</h2><span class="small">Open-Meteo</span></div>
+            <div id="weather-body"><p class="empty">Loading</p></div>
+          </section>
         </div>
+
+        <div class="pair">
+          <section class="card">
+            <div class="head"><h2>Website monitor</h2><span class="small" id="sites-count"></span></div>
+            <div id="sites"><p class="empty">Checking</p></div>
+          </section>
+          <section class="card" id="music">
+            <h2>Music</h2>
+            <div class="music">
+              <button class="play" id="music-toggle" type="button" aria-pressed="false" aria-label="Play music"></button>
+              <div style="min-width:0;display:flex;flex-direction:column">
+                <span class="track" id="music-track">Nothing playing</span>
+                <span class="small" id="music-state">Plays the music folder on the Bluetooth speaker</span>
+              </div>
+            </div>
+            <div class="error" id="music-error"></div>
+          </section>
+        </div>
+
+        <section class="card" id="scratch">
+          <div class="head" style="align-items:center">
+            <label class="label" for="scratchpad">Scratchpad</label>
+            <button class="btn" id="scratch-copy" type="button">Copy</button>
+          </div>
+          <textarea id="scratchpad" rows="3" placeholder="Paste anything here, visible on the whole network"></textarea>
+        </section>
       </div>
-      <div class="error" id="music-error"></div>
+
+      <div class="col-side">
+        <section class="card" id="broadband">
+          <div class="head"><h2>Broadband</h2><span class="small" id="speed-every"></span></div>
+          <div class="head" style="align-items:flex-end">
+            <span class="figure"><span class="big" id="speed-down">—</span><span class="muted">Mbit/s down</span></span>
+            <span class="small" id="speed-side" style="text-align:right"></span>
+          </div>
+          <div class="chart" id="chart"></div>
+          <div class="axis" id="chart-axis"></div>
+          <div class="error" id="speed-error"></div>
+        </section>
+
+        <section class="card" id="network">
+          <div class="head"><h2>Network</h2><span id="net-status" style="display:inline-flex;align-items:center;gap:7px"></span></div>
+          <div id="net-rows"></div>
+          <span class="subhead" id="device-count"></span>
+          <div id="devices"></div>
+        </section>
+
+        <section class="card" id="hardware">
+          <div class="head"><h2>Hardware</h2><span class="small" id="uptime"></span></div>
+          <div id="system" style="display:flex;flex-direction:column;gap:14px"><p class="empty">Loading</p></div>
+        </section>
+      </div>
     </div>
-
-    <h2>Hardware</h2>
-    <div class="panel" id="system"></div>
-
-    <footer>
-      <span id="updated">Loading</span>
-      <span class="controls">
-        <button id="refresh" type="button">Refresh energy</button>
-        <button id="run-speedtest" type="button">Run speed test</button>
-      </span>
-    </footer>
-  </section>
+  </main>
 </div>
 
 <script>
+const OWNER = "Jake";
 const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const money = p => "£" + Number(p).toFixed(2);
 const FUEL_NAMES = { electricity: "Electricity", gas: "Gas" };
-let latest = null;
-let stripFuel = "electricity";
 const WEATHER_DESC = {
   0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
   45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
@@ -235,20 +337,41 @@ const WEATHER_DESC = {
   85: "Snow showers", 86: "Heavy snow showers",
   95: "Thunderstorm", 96: "Thunderstorm, hail", 99: "Thunderstorm, heavy hail",
 };
+let latest = null;
+let heatFuel = "electricity";
+let peakText = "";
 
-/* theme ------------------------------------------------------------- */
+/* helpers ------------------------------------------------------------ */
+const day = (iso, opts) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opts);
+const clock = date => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const pad = n => String(n).padStart(2, "0");
+const dot = cls => `<span class="dot ${cls || ""}"></span>`;
+const hostOf = url => url.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
+function segs(percent, hot) {
+  const on = Math.round(Math.min(100, Math.max(0, percent)) / 100 * 28);
+  return '<div class="segs">' + Array.from({ length: 28 }, (_, i) =>
+    `<i class="${i < on ? (hot ? "hot" : "on") : ""}"></i>`).join("") + "</div>";
+}
+
+/* the seven complete days shown in the week chart and the totals */
+function completeWeek(e) {
+  const last = e.last_full_day && e.last_full_day.date;
+  return (e.week || []).filter(d => !last || d.date <= last).slice(-7);
+}
+
+/* theme -------------------------------------------------------------- */
+const SUN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  const sun = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-  const moon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-  $("theme").innerHTML = theme === "light" ? moon : sun;
+  $("theme").innerHTML = theme === "light" ? MOON : SUN;
   $("theme").setAttribute("aria-label", "Switch to " + (theme === "light" ? "dark" : "light") + " theme");
 }
 function preferredTheme() {
   try {
     const saved = localStorage.getItem("theme");
     if (saved) return saved;
-  } catch (e) { /* storage unavailable, fall through */ }
+  } catch (e) { /* storage unavailable */ }
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 applyTheme(preferredTheme());
@@ -258,217 +381,322 @@ $("theme").addEventListener("click", () => {
   try { localStorage.setItem("theme", next); } catch (e) { /* nothing to do */ }
 });
 
-/* rendering --------------------------------------------------------- */
-function meterRow(name, value, percent, hot) {
-  const fill = percent === null || percent === undefined ? ""
-    : `<i class="${hot ? "hot" : ""}" style="width:${Math.min(100, percent)}%"></i>`;
-  return `<div class="row"><span class="name">${name}</span>
-    <span class="meter">${fill}</span><span class="value">${value}</span></div>`;
+/* header, chips and headline figures --------------------------------- */
+function renderHeader() {
+  const now = new Date();
+  const h = now.getHours();
+  $("greeting").textContent = (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", " + OWNER;
+  $("today").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) +
+    (latest ? " · updated " + clock(now) : "");
 }
 
-function longDate(iso) {
-  return new Date(iso + "T12:00:00").toLocaleDateString("en-GB",
-    { weekday: "long", day: "numeric", month: "long" });
+function nextSpeedTest(n) {
+  const hist = n.speedtest_history || [];
+  if (!n.speedtest_every_hours) return "Speed tests off";
+  const last = hist.length && hist[hist.length - 1].iso;
+  if (!last) return "First speed test soon";
+  const next = new Date(new Date(last).getTime() + n.speedtest_every_hours * 3600e3);
+  return next < new Date() ? "Speed test due" : "Next speed test " + clock(next);
 }
+
+function renderChips(d) {
+  const e = d.energy, n = d.network, sites = d.websites || [];
+  const errors = Object.values(e.fuels || {}).some(f => f.error) || e.last_error;
+  const synced = e.last_poll ? "Octopus synced " + clock(new Date(e.last_poll)) : "Waiting for Octopus";
+  const lat = n.latency || [];
+  const online = lat.length > 0 && lat.every(l => l.avg !== null);
+  const up = sites.filter(s => s.up).length;
+  const chips = [
+    [errors ? "warn" : e.last_poll ? "good" : "", errors ? "Octopus error, see energy" : synced],
+    [online ? "good" : "bad", online ? "Online · " + lat[0].avg + " ms" : "Offline"],
+    sites.length ? [up === sites.length ? "good" : "bad", `${up} of ${sites.length} sites up`] : null,
+    ["", nextSpeedTest(n)],
+  ].filter(Boolean);
+  $("chips").innerHTML = chips.map(([cls, text]) => `<span class="chip">${dot(cls)}${esc(text)}</span>`).join("");
+  $("sync-badge").innerHTML = dot(errors ? "warn" : e.last_poll ? "good" : "") + esc(errors ? "Octopus error" : synced);
+}
+
+function renderKpis(d) {
+  const e = d.energy, n = d.network, s = d.system || {};
+  const cards = [];
+
+  const week = completeWeek(e);
+  const avg = week.length ? week.reduce((t, x) => t + x.cost, 0) / week.length : null;
+  if (e.last_full_day) {
+    const diff = avg ? (e.last_full_day.cost / avg - 1) * 100 : 0;
+    const delta = Math.abs(diff) < 1 ? "About the seven-day average"
+      : (diff > 0 ? "↗ " : "↘ ") + Math.abs(Math.round(diff)) + "% " + (diff > 0 ? "above" : "below") + " the seven-day average";
+    cards.push(["Yesterday", money(e.last_full_day.cost), "energy", delta, diff > 5 ? "warn" : diff < -5 ? "good" : ""]);
+  } else {
+    cards.push(["Yesterday", "—", "energy", "Waiting for the first reading", ""]);
+  }
+
+  const hist = n.speedtest_history || [];
+  if (hist.length) {
+    const now = hist[hist.length - 1], prev = hist[hist.length - 2];
+    const diff = prev ? (now.down / prev.down - 1) * 100 : 0;
+    const delta = !prev ? "First test" : Math.abs(diff) < 1 ? "Steady on the previous test"
+      : (diff > 0 ? "↗ " : "↘ ") + Math.abs(diff).toFixed(1) + "% on the previous test";
+    cards.push(["Download", now.down.toFixed(1), "Mbit/s", delta, diff < -15 ? "warn" : ""]);
+  } else {
+    cards.push(["Download", "—", "Mbit/s", n.speedtest_error ? "Speed test failed" : "No speed test yet", n.speedtest_error ? "bad" : ""]);
+  }
+
+  if (s.cpu_temp !== undefined) {
+    const t = s.cpu_temp;
+    cards.push(["Pi temperature", t.toFixed(1), "°C", (t > 75 ? "Hot" : t > 60 ? "Warm" : "Cool") +
+      (s.cpu_percent !== undefined ? " · CPU at " + Math.round(s.cpu_percent) + "%" : ""), t > 75 ? "bad" : t > 60 ? "warn" : "good"]);
+  } else {
+    cards.push(["Pi temperature", "—", "°C", s.reachable ? "No sensor reading" : "Glances is not responding", s.reachable ? "" : "bad"]);
+  }
+
+  const devices = d.devices || [];
+  const sites = d.websites || [];
+  const up = sites.filter(x => x.up).length;
+  cards.push(["On the network", devices.length || "—", "devices",
+    sites.length ? `${up} of ${sites.length} sites up` : "Scanning", sites.length && up < sites.length ? "bad" : ""]);
+
+  $("kpis").innerHTML = cards.map(([label, value, unit, delta, cls]) => `
+    <section class="card">
+      <h2>${esc(label)}</h2>
+      <span class="figure"><span class="big">${esc(value)}</span><span class="muted">${esc(unit)}</span></span>
+      <span class="delta ${cls}">${esc(delta)}</span>
+    </section>`).join("");
+}
+
+/* energy ------------------------------------------------------------- */
+function renderHeat() {
+  if (!latest) return;
+  document.querySelectorAll("[data-fuel]").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.fuel === heatFuel)));
+  const data = (latest.energy.fuels || {})[heatFuel];
+  const name = FUEL_NAMES[heatFuel];
+  $("heat-title").textContent = name + ", hour by hour";
+  if (!data || !data.days.length) {
+    $("heat-grid").innerHTML = "";
+    $("legend").innerHTML = "";
+    $("heat-meta").textContent = "No " + name.toLowerCase() + " readings yet";
+    $("readout").textContent = "";
+    return;
+  }
+
+  const rate = data.current_rate_p;
+  const rows = data.days.map(d => {
+    const hours = Array(24).fill(null);
+    d.half_hours.forEach(h => {
+      const hr = parseInt(h.time, 10);
+      hours[hr] = (hours[hr] || 0) + h.kwh;
+    });
+    return { date: d.date, hours };
+  });
+  let max = 0.01, peak = null;
+  rows.forEach((r, ri) => r.hours.forEach((k, h) => {
+    if (k !== null && k > max) max = k;
+    if (k !== null && (!peak || k > peak.k)) peak = { k, ri, h };
+  }));
+  const level = k => k === null ? 0 : Math.min(6, Math.max(1, Math.ceil(k / max * 6)));
+  const describe = (date, h, k) => {
+    const when = day(date, { weekday: "short", day: "numeric", month: "short" }) + ", " + pad(h) + ":00";
+    if (k === null) return when + " · no reading";
+    return when + " · " + k.toFixed(2) + " kWh" + (rate ? " · about " + Math.round(k * rate) + "p" : "");
+  };
+
+  $("heat-grid").innerHTML = rows.map((r, ri) =>
+    `<span class="day">${esc(day(r.date, { weekday: "short" }))}</span>` +
+    r.hours.map((k, h) => {
+      const tip = describe(r.date, h, k);
+      const isPeak = peak && peak.ri === ri && peak.h === h;
+      return `<span class="cell${isPeak ? " peak" : ""}" style="background:var(--r${level(k)})" title="${esc(tip)}" data-tip="${esc(tip)}"></span>`;
+    }).join("")
+  ).join("");
+
+  peakText = peak ? "Busiest hour: " + describe(rows[peak.ri].date, peak.h, peak.k) : "";
+  $("readout").textContent = peakText;
+  const first = rows[0].date, last = rows[rows.length - 1].date;
+  $("heat-meta").textContent = day(first, { weekday: "short", day: "numeric", month: "short" }) + " to " +
+    day(last, { weekday: "short", day: "numeric", month: "short" }) +
+    (data.latest_reading ? " · latest reading " + data.latest_reading : "") + " · point at a square for its value";
+
+  const band = i => (max * i / 6).toFixed(2);
+  $("legend").innerHTML = `<span><i class="swatch" style="background:var(--r0)"></i>No reading</span>` +
+    [1, 2, 3, 4, 5, 6].map(i =>
+      `<span><i class="swatch" style="background:var(--r${i})"></i>${i === 1 ? "Up to " + band(1) : band(i - 1) + " to " + band(i)} kWh</span>`
+    ).join("");
+}
+
+$("heat-grid").addEventListener("mouseover", ev => {
+  if (ev.target.dataset && ev.target.dataset.tip) $("readout").textContent = ev.target.dataset.tip;
+});
+$("heat-grid").addEventListener("mouseleave", () => { $("readout").textContent = peakText; });
 
 function renderEnergy(e) {
   const fuels = e.fuels || {};
-  if (e.last_full_day) {
-    $("cost").textContent = money(e.last_full_day.cost);
-    $("cost-note").textContent = longDate(e.last_full_day.date) +
-      (e.average_daily_cost ? " · seven-day average " + money(e.average_daily_cost) : "");
-  }
-
-  $("fuels").innerHTML = Object.entries(fuels).map(([fuel, data]) => {
-    const day = e.last_full_day && e.last_full_day.fuels ? e.last_full_day.fuels[fuel] : null;
+  const yesterday = e.last_full_day;
+  const stats = Object.entries(fuels).map(([fuel, data]) => {
+    const d = yesterday && yesterday.fuels ? yesterday.fuels[fuel] : null;
     const rate = data.current_rate_p ? data.current_rate_p.toFixed(2) + "p per kWh" : "";
     const standing = data.standing_charge_p ? data.standing_charge_p.toFixed(2) + "p standing" : "";
-    return `<div class="fuel">
-      <span class="tick" style="background:var(--${fuel})"></span>
-      <span>${FUEL_NAMES[fuel]}<br><span class="detail">${[rate, standing].filter(Boolean).join(" · ")}</span></span>
-      <span style="text-align:right">${day ? money(day.cost) : "—"}<br>
-        <span class="detail">${day ? day.kwh + " kWh" : "no reading"}</span></span>
-    </div>`;
-  }).join("");
+    return `<div class="stat"><span class="tick" style="background:${fuel === "gas" ? "var(--gas)" : "var(--accent)"}"></span>
+      <span><span class="small">${esc(FUEL_NAMES[fuel])} yesterday</span>
+      <b>${d ? money(d.cost) + " · " + d.kwh + " kWh" : "No reading"}</b>
+      <span class="small">${esc([rate, standing].filter(Boolean).join(" · "))}</span></span></div>`;
+  });
 
-  const week = e.week || [];
+  const week = completeWeek(e);
+  const total = week.reduce((t, x) => t + x.cost, 0);
+  if (week.length) {
+    stats.push(`<div class="stat"><span class="tick" style="background:var(--border)"></span>
+      <span><span class="small">Last ${week.length} days</span><b>${money(total)}</b>
+      <span class="small">Average ${money(total / week.length)} a day</span></span></div>`);
+  }
+  $("energy-stats").innerHTML = stats.join("");
+
   const top = Math.max(...week.map(d => d.cost), 0.01);
   $("week").innerHTML = week.map(d => {
-    const height = Math.max(3, (d.cost / top) * 100);
-    const segments = Object.keys(fuels).map(fuel => {
-      const share = (d[fuel] || 0) / (d.cost || 1) * 100;
-      return `<span class="seg ${fuel}" style="height:${share}%"></span>`;
-    }).join("");
+    const gasShare = d.cost ? (d.gas || 0) / d.cost * 100 : 0;
+    const title = day(d.date, { weekday: "short", day: "numeric", month: "short" }) + " · " + money(d.cost) +
+      (d.electricity !== undefined ? " · electricity " + money(d.electricity) : "") +
+      (d.gas !== undefined ? " · gas " + money(d.gas) : "");
     return `<div>
-      <span class="stack" style="height:${height}%" title="${d.date} · ${money(d.cost)}">${segments}</span>
-      <span class="label">${new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "narrow" })}</span>
+      <span class="stack" style="height:${Math.max(2, d.cost / top * 100)}%" title="${esc(title)}">
+        <span class="g" style="height:${gasShare}%"></span><span class="e"></span>
+      </span>
+      <span class="lbl">${esc(day(d.date, { weekday: "short" }))}</span>
     </div>`;
   }).join("");
-  $("week-avg").textContent = e.average_daily_cost ? "Average " + money(e.average_daily_cost) : "";
+  $("week-avg").textContent = week.length ? "Average " + money(total / week.length) : "";
 
-  renderStrip();
+  renderHeat();
   const errors = Object.entries(fuels).filter(([, d]) => d.error)
     .map(([fuel, d]) => FUEL_NAMES[fuel] + ": " + d.error);
   if (e.last_error) errors.push(e.last_error);
   $("energy-error").textContent = errors.join(" · ");
 }
 
-function renderStrip() {
-  if (!latest) return;
-  const data = (latest.energy.fuels || {})[stripFuel];
-  const day = data && data.last_full_day;
-  const strip = $("strip");
-  strip.dataset.fuel = stripFuel;
-  document.querySelectorAll("[data-strip]").forEach(b =>
-    b.setAttribute("aria-pressed", String(b.dataset.strip === stripFuel)));
-  if (!day) {
-    strip.innerHTML = "";
-    $("strip-title").textContent = "No " + FUEL_NAMES[stripFuel].toLowerCase() + " readings yet";
-    return;
-  }
-  $("strip-title").textContent = FUEL_NAMES[stripFuel] + " through " + longDate(day.date).split(",")[0];
-  const peak = Math.max(...day.half_hours.map(h => h.kwh), 0.01);
-  strip.innerHTML = day.half_hours.map(h =>
-    `<span style="height:${Math.max(2, (h.kwh / peak) * 100)}%" title="${h.time} · ${h.kwh} kWh"></span>`
-  ).join("");
-}
-
-function renderNetwork(n) {
+/* broadband ---------------------------------------------------------- */
+function renderBroadband(n) {
+  const hist = n.speedtest_history || [];
   const test = n.speedtest;
-  $("speed").innerHTML = test ? `
-    <span><b>${test.down}</b><span>Mbit/s down</span></span>
-    <span><b>${test.up}</b><span>Mbit/s up</span></span>
-    <span><b>${test.ping}</b><span>ms to the test server</span></span>`
-    : `<span><b>—</b><span>${n.speedtest_error ? "Speed test failed" : "No speed test yet"}</span></span>`;
+  $("speed-every").textContent = n.speedtest_every_hours ? "Every " + n.speedtest_every_hours + " h" : "Automatic tests off";
+  $("speed-down").textContent = test ? test.down.toFixed(1) : "—";
+  $("speed-side").innerHTML = test
+    ? `<span style="color:var(--text)">${esc(test.up.toFixed(1))}</span> up<br><span style="color:var(--text)">${esc(test.ping)} ms</span> ping`
+    : esc(n.speedtest_error ? "Speed test failed" : "No speed test yet");
+  $("speed-error").textContent = n.speedtest_error || "";
 
-  const history = n.speedtest_history || [];
-  const peak = Math.max(...history.map(h => h.down), 1);
-  $("spark").innerHTML = history.map(h =>
-    `<span style="height:${Math.max(3, (h.down / peak) * 100)}%" title="${h.at} · ${h.down} Mbit/s"></span>`).join("");
-  $("spark-note").textContent = history.length
-    ? `Download speed, last ${history.length} tests, every ${n.speedtest_every_hours} h`
-    : "Tests run automatically once the Pi has been up a minute";
-
-  const rows = [];
-  if (n.live_down_mbps !== null && n.live_down_mbps !== undefined)
-    rows.push(meterRow(n.interface || "Live traffic",
-      `${n.live_down_mbps} down · ${n.live_up_mbps} up Mbit/s`, null));
-  (n.latency || []).forEach(l => rows.push(meterRow("Ping " + l.host,
-    l.avg === null ? "no reply" : `${l.avg} ms · ${l.jitter} ms jitter${l.loss ? ` · ${l.loss}% loss` : ""}`,
-    null)));
-  $("network-rows").innerHTML = rows.join("");
-}
-
-function renderWeather(w) {
-  if (!w) {
-    $("weather").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">No weather data yet</p>';
+  if (hist.length < 2) {
+    $("chart").innerHTML = '<p class="empty" style="padding-top:40px">The chart fills in after a couple of tests</p>';
+    $("chart-axis").innerHTML = "";
     return;
   }
+  const W = 300, H = 120;
+  const downs = hist.map(h => h.down);
+  const lo = Math.min(...downs) * 0.92, hi = Math.max(...downs) * 1.04;
+  const pts = downs.map((v, i) => [i * W / (downs.length - 1), H - 8 - (v - lo) / (hi - lo || 1) * (H - 24)]);
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const best = downs.indexOf(Math.max(...downs));
+  const x = (best / (downs.length - 1) * 100).toFixed(2) + "%";
+  const y = pts[best][1];
+  $("chart").innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <path class="area" d="${d} L ${W} ${H} L 0 ${H} Z"/><path class="line" d="${d}"/>
+    </svg>
+    <span class="guide" style="left:${x};top:${y}px"></span>
+    <span class="mark" style="left:${x};top:${y}px"></span>
+    <span class="tip" style="left:clamp(60px, ${x}, calc(100% - 60px));top:${y}px">Best ${esc(downs[best].toFixed(1))} · ${esc(hist[best].at)}</span>`;
+  $("chart").setAttribute("title", `Download speed over the last ${hist.length} tests`);
+  const mid = hist[Math.floor((hist.length - 1) / 2)];
+  $("chart-axis").innerHTML = `<span>${esc(hist[0].at)}</span><span>${esc(mid.at)}</span><span>${esc(hist[hist.length - 1].at)}</span>`;
+}
+
+/* network ------------------------------------------------------------ */
+function renderNetwork(n, devices) {
+  const lat = n.latency || [];
+  const online = lat.length > 0 && lat.every(l => l.avg !== null);
+  $("net-status").innerHTML = dot(online ? "good" : "bad") + (online ? "Online" : "Offline");
+
+  const rows = lat.map(l => [
+    "Ping " + l.host,
+    l.avg === null ? "No reply" : `${l.avg} ms · ${l.jitter} jitter${l.loss ? ` · ${l.loss}% loss` : ""}`,
+  ]);
+  if (n.live_down_mbps !== null && n.live_down_mbps !== undefined)
+    rows.push(["Live on " + (n.interface || "network"), `${n.live_down_mbps} ↓ · ${n.live_up_mbps} ↑ Mbit/s`]);
+  $("net-rows").innerHTML = rows.map(([k, v]) =>
+    `<div class="row"><span class="name" style="color:var(--soft)">${esc(k)}</span><span>${esc(v)}</span></div>`).join("");
+
+  devices = devices || [];
+  $("device-count").textContent = devices.length ? devices.length + " devices on the network" : "";
+  $("devices").innerHTML = devices.length ? devices.map(d => {
+    const name = d.hostname ? d.hostname.replace(/\.local$/, "") : d.ip;
+    return `<div class="row"><span class="name">${esc(name)}</span>
+      <span class="meta"><span>${esc(d.hostname ? d.ip : "")}</span><span style="min-width:64px;text-align:right">${esc(d.vendor || "")}</span></span></div>`;
+  }).join("") : '<p class="empty">No devices found yet</p>';
+}
+
+/* weather, sites, hardware, music ------------------------------------ */
+function renderWeather(w) {
+  if (!w) { $("weather-body").innerHTML = '<p class="empty">No weather data yet</p>'; return; }
   $("weather-title").textContent = w.location || "Weather";
-  const cond = WEATHER_DESC[w.weather_code] || "";
   const details = [
     w.feels_like != null ? "Feels like " + Math.round(w.feels_like) + "°" : "",
     w.wind_speed != null ? w.wind_speed + " km/h wind" : "",
     w.humidity != null ? w.humidity + "% humidity" : "",
   ].filter(Boolean).join(" · ");
-
-  const forecast = (w.forecast || []).slice(1).map(d => {
-    const day = new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" });
-    const dcond = WEATHER_DESC[d.code] || "";
-    return '<div><div class="day">' + day + '</div>' +
-      '<div class="cond">' + dcond + '</div>' +
-      '<div class="hi">' + Math.round(d.high) + '°</div>' +
-      '<div class="lo">' + Math.round(d.low) + '°</div></div>';
-  }).join("");
-
-  $("weather").innerHTML =
-    '<div class="weather-now"><span class="temp">' +
-    Math.round(w.temperature) + '°</span><span class="condition">' + cond + '</span></div>' +
-    '<div class="weather-detail">' + details + '</div>' +
-    (forecast ? '<div class="forecast">' + forecast + '</div>' : '');
+  const forecast = (w.forecast || []).slice(1, 5).map(f => `<div>
+      <span class="small">${esc(day(f.date, { weekday: "short" }))}</span>
+      <span class="cond">${esc(WEATHER_DESC[f.code] || "")}</span>
+      <span>${Math.round(f.high)}°</span><span class="small">${Math.round(f.low)}°</span></div>`).join("");
+  $("weather-body").outerHTML = `<div id="weather-body" style="display:flex;flex-direction:column;gap:10px;flex:1">
+    <span class="figure"><span class="big">${Math.round(w.temperature)}°</span><span>${esc(WEATHER_DESC[w.weather_code] || "")}</span></span>
+    <span class="muted">${esc(details)}</span>
+    ${forecast ? `<div class="forecast">${forecast}</div>` : ""}</div>`;
 }
 
-function renderWebsites(sites) {
+function renderSites(sites) {
   if (!sites || !sites.length) {
-    $("websites").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">No sites configured</p>';
+    $("sites").innerHTML = '<p class="empty">No sites configured</p>';
+    $("sites-count").textContent = "";
     return;
   }
-  $("websites").innerHTML = sites.map(s => {
-    const cls = s.up ? "up" : "down";
-    const label = s.up ? s.response_ms + " ms" : "Down";
-    return '<div class="site"><span class="dot ' + cls + '"></span><span class="url">' + s.url +
-      '</span><span class="status ' + cls + '">' + label + '</span></div>';
-  }).join("");
-}
-
-function renderDevices(devices, network) {
-  const latency = network && network.latency || [];
-  const online = latency.length > 0 && latency.every(l => l.avg !== null);
-  const ping = latency.length > 0 ? latency[0].avg : null;
-
-  $("net-status").innerHTML = '<span class="dot ' + (online ? "up" : "down") + '"></span>' +
-    '<span>' + (online ? "Connected" : "Offline") + '</span>' +
-    (ping !== null ? '<span class="info">' + ping + ' ms ping</span>' : '');
-
-  if (!devices || !devices.length) {
-    $("device-count").textContent = "";
-    $("devices").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">No devices found yet</p>';
-    return;
-  }
-  $("device-count").textContent = "· " + devices.length + " devices";
-  $("devices").innerHTML = devices.map(d => {
-    const name = d.hostname ? d.hostname.replace(/\.local$/, "") : d.ip;
-    const ip = d.hostname ? d.ip : "";
-    const vendor = d.vendor || "";
-    return '<div class="device"><span class="name">' + name +
-      '</span><span class="ip">' + ip + '</span><span class="vendor">' + vendor + '</span></div>';
-  }).join("");
-}
-
-function dialSvg(percent, hot) {
-  const r = 36, cx = 50, cy = 46, sw = 10;
-  const arc = Math.PI;
-  const p = Math.min(100, Math.max(0, percent)) / 100;
-  const aStart = Math.PI;
-  const aEnd = Math.PI + arc * p;
-  const x1 = cx + r * Math.cos(aStart), y1 = cy + r * Math.sin(aStart);
-  const x2 = cx + r * Math.cos(aEnd), y2 = cy + r * Math.sin(aEnd);
-  const large = 0;
-  const color = hot ? "var(--warn)" : "var(--system)";
-  const bg = `<path d="M ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy}" fill="none" stroke="var(--line)" stroke-width="${sw}" stroke-linecap="round"/>`;
-  const fg = p > 0 ? `<path d="M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>` : "";
-  return `<svg viewBox="0 0 100 55" xmlns="http://www.w3.org/2000/svg">${bg}${fg}</svg>`;
+  const up = sites.filter(s => s.up).length;
+  $("sites-count").textContent = `${up} of ${sites.length} up`;
+  const scale = Math.max(300, ...sites.map(s => s.response_ms || 0));
+  $("sites").innerHTML = sites.map(s => `<div class="row">
+      <span style="display:flex;align-items:center;gap:10px;min-width:0">${dot(s.up ? "good" : "bad")}<span class="name">${esc(hostOf(s.url))}</span></span>
+      <span style="display:flex;align-items:center;gap:10px;flex:none">
+        ${s.up ? `<span class="site-bar" style="width:${Math.round(s.response_ms / scale * 80)}px"></span>` : ""}
+        <span style="min-width:56px;text-align:right;${s.up ? "" : "color:var(--bad)"}">${s.up ? esc(s.response_ms) + " ms" : "Down"}</span>
+      </span></div>`).join("");
 }
 
 function renderSystem(s) {
   if (!s.reachable) {
-    $("system").innerHTML = '<p style="color:var(--muted);font-size:0.88rem;margin:0">Glances is not responding</p>';
+    $("system").innerHTML = '<p class="empty">Glances is not responding</p>';
+    $("uptime").textContent = "";
     return;
   }
-  const dials = [];
-  if (s.cpu_percent !== undefined)
-    dials.push('<div class="dial">' + dialSvg(s.cpu_percent, s.cpu_percent > 85) +
-      '<span class="dial-value">' + s.cpu_percent + '%</span><span class="dial-label">Processor</span></div>');
-  if (s.cpu_temp !== undefined)
-    dials.push('<div class="dial">' + dialSvg((s.cpu_temp / 85) * 100, s.cpu_temp > 70) +
-      '<span class="dial-value">' + s.cpu_temp + '°C</span><span class="dial-label">Temperature</span></div>');
-  if (s.memory_percent !== undefined)
-    dials.push('<div class="dial">' + dialSvg(s.memory_percent, s.memory_percent > 90) +
-      '<span class="dial-value">' + s.memory_used_gb + ' / ' + s.memory_total_gb + ' GB</span><span class="dial-label">Memory</span></div>');
-  if (s.disk_percent !== undefined)
-    dials.push('<div class="dial">' + dialSvg(s.disk_percent, s.disk_percent > 90) +
-      '<span class="dial-value">' + s.disk_used_gb + ' / ' + s.disk_total_gb + ' GB</span><span class="dial-label">Storage</span></div>');
-  let html = '<div class="dials">' + dials.join("") + '</div>';
-  if (s.uptime) html += '<div class="uptime-row">Uptime <span>' + s.uptime + '</span></div>';
-  $("system").innerHTML = html;
+  $("uptime").textContent = s.uptime ? "Up " + s.uptime : "";
+  const metrics = [];
+  if (s.cpu_percent !== undefined) metrics.push(["Processor", s.cpu_percent + "%", s.cpu_percent, s.cpu_percent > 85]);
+  if (s.cpu_temp !== undefined) metrics.push(["Temperature", s.cpu_temp + " °C of 85", s.cpu_temp / 85 * 100, s.cpu_temp > 70]);
+  if (s.memory_percent !== undefined) metrics.push(["Memory", `${s.memory_used_gb} / ${s.memory_total_gb} GB`, s.memory_percent, s.memory_percent > 90]);
+  if (s.disk_percent !== undefined) metrics.push(["Storage", `${s.disk_used_gb} / ${s.disk_total_gb} GB`, s.disk_percent, s.disk_percent > 90]);
+  $("system").innerHTML = metrics.map(([label, value, pct, hot]) => `<div class="metric">
+      <div class="head"><span style="color:var(--soft)">${esc(label)}</span><span>${esc(value)}</span></div>${segs(pct, hot)}</div>`).join("");
 }
 
+const PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
+const PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15"/><rect x="14" y="4.5" width="4" height="15"/></svg>';
 function renderMusic(m) {
   if (!m) return;
   const playing = m.state === "playing";
-  const play = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
-  const pause = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
-  $("music-toggle").innerHTML = playing ? pause : play;
+  $("music-toggle").innerHTML = playing ? PAUSE : PLAY;
   $("music-toggle").setAttribute("aria-pressed", String(playing));
   $("music-toggle").setAttribute("aria-label", playing ? "Pause music" : "Play music");
   $("music-track").textContent = m.track || "Nothing playing";
@@ -477,39 +705,46 @@ function renderMusic(m) {
   $("music-error").textContent = m.error || "";
 }
 
+/* loading ------------------------------------------------------------ */
 async function load() {
   try {
     latest = await (await fetch("/api/summary")).json();
+    renderHeader();
+    renderChips(latest);
+    renderKpis(latest);
     renderEnergy(latest.energy);
+    renderBroadband(latest.network);
+    renderNetwork(latest.network, latest.devices);
     renderWeather(latest.weather);
-    renderNetwork(latest.network);
-    renderDevices(latest.devices, latest.network);
-    renderWebsites(latest.websites);
+    renderSites(latest.websites);
     renderSystem(latest.system);
     renderMusic(latest.music);
-    $("updated").textContent = "Updated " +
-      new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   } catch (err) {
-    $("updated").textContent = "Cannot reach the dashboard service";
+    $("today").textContent = "Cannot reach the dashboard service";
   }
 }
 
-document.querySelectorAll("[data-strip]").forEach(button =>
-  button.addEventListener("click", () => { stripFuel = button.dataset.strip; renderStrip(); }));
+document.querySelectorAll("[data-fuel]").forEach(button =>
+  button.addEventListener("click", () => { heatFuel = button.dataset.fuel; renderHeat(); }));
 
-$("refresh").addEventListener("click", async () => {
-  $("refresh").textContent = "Fetching";
+async function busy(button, text, work) {
+  const label = button.querySelector("span");
+  const original = label.textContent;
+  button.disabled = true;
+  label.textContent = text;
+  try { await work(); } finally {
+    label.textContent = original;
+    button.disabled = false;
+  }
+}
+$("refresh").addEventListener("click", () => busy($("refresh"), "Fetching", async () => {
   await fetch("/api/refresh", { method: "POST" }).catch(() => {});
   await load();
-  $("refresh").textContent = "Refresh energy";
-});
-
-$("run-speedtest").addEventListener("click", async () => {
-  $("run-speedtest").textContent = "Testing, about a minute";
+}));
+$("run-speedtest").addEventListener("click", () => busy($("run-speedtest"), "Testing, about a minute", async () => {
   await fetch("/api/speedtest", { method: "POST" }).catch(() => {});
   await load();
-  $("run-speedtest").textContent = "Run speed test";
-});
+}));
 
 $("music-toggle").addEventListener("click", async () => {
   $("music-toggle").disabled = true;
@@ -526,13 +761,13 @@ $("music-toggle").addEventListener("click", async () => {
 });
 renderMusic({ state: "stopped" });
 
-$("today").textContent = new Date().toLocaleDateString("en-GB",
-  { weekday: "long", day: "numeric", month: "long" });
+renderHeader();
 load();
 setInterval(load, 30000);
 
+/* scratchpad --------------------------------------------------------- */
 let scratchTimer = null;
-fetch("/api/scratchpad").then(r => r.json()).then(d => { $("scratchpad").value = d.text || ""; });
+fetch("/api/scratchpad").then(r => r.json()).then(d => { $("scratchpad").value = d.text || ""; }).catch(() => {});
 $("scratchpad").addEventListener("input", () => {
   clearTimeout(scratchTimer);
   scratchTimer = setTimeout(() => {

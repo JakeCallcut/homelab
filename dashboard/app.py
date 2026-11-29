@@ -473,6 +473,7 @@ def speedtest_history():
     history = [
         {
             "at": datetime.fromisoformat(r["measured_at"]).astimezone(LOCAL_TZ).strftime("%a %H:%M"),
+            "iso": r["measured_at"],
             "down": r["down_mbps"], "up": r["up_mbps"], "ping": r["ping_ms"],
         }
         for r in rows
@@ -961,6 +962,7 @@ def sample_summary():
         moment = start + timedelta(hours=6 * i)
         history.append({
             "at": moment.strftime("%a %H:%M"),
+            "iso": moment.astimezone(timezone.utc).isoformat(),
             "down": round(random.uniform(58, 72), 1),
             "up": round(random.uniform(16, 19), 1),
             "ping": round(random.uniform(9, 16), 1),
