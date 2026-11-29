@@ -8,9 +8,21 @@ services:
     environment:
       - GLANCES_URL=http://localhost:61208
       - DB_PATH=/data/dashboard.db
+      - MUSIC_DIR=/music
+      - PULSE_SERVER=unix:/run/user/${AUDIO_UID:-1000}/pulse/native
     volumes:
       - ./data:/data
+      - ./music:/music:ro
       - /var/run/dbus:/var/run/dbus:ro
+      # The Pi user's runtime dir, for PipeWire's sound socket (music plays through it to the
+      # Bluetooth speaker). rslave so it still appears if the user session starts after this.
+      - type: bind
+        source: /run/user/${AUDIO_UID:-1000}
+        target: /run/user/${AUDIO_UID:-1000}
+        read_only: true
+        bind:
+          propagation: rslave
+          create_host_path: true
     cap_add:
       - NET_RAW
       - NET_ADMIN

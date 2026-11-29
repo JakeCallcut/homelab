@@ -125,6 +125,11 @@
   .device .name { font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .device .ip { color: var(--muted); font-size: 0.82rem; margin-left: auto; flex-shrink: 0; font-variant-numeric: tabular-nums; }
   .device .vendor { color: var(--muted); font-size: 0.82rem; flex-shrink: 0; min-width: 3.5rem; text-align: right; }
+  .music { display: flex; align-items: center; gap: 1rem; }
+  #music-toggle { width: 2.75rem; height: 2.75rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text); }
+  #music-toggle[aria-pressed="true"] { border-color: var(--system); color: var(--system); }
+  .music .track { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; }
+  .music .state { color: var(--muted); font-size: 0.82rem; }
   .error { color: var(--warn); font-size: 0.82rem; margin-top: 0.75rem; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -187,6 +192,18 @@
 
     <h2>Website Monitor</h2>
     <div class="panel" id="websites"><p style="color:var(--muted);font-size:0.88rem;margin:0">Checking</p></div>
+
+    <h2>Music</h2>
+    <div class="panel">
+      <div class="music">
+        <button id="music-toggle" type="button" aria-pressed="false" aria-label="Play music"></button>
+        <div style="min-width:0">
+          <div class="track" id="music-track">Nothing playing</div>
+          <div class="state" id="music-state">Plays the music folder on the Bluetooth speaker</div>
+        </div>
+      </div>
+      <div class="error" id="music-error"></div>
+    </div>
 
     <h2>Hardware</h2>
     <div class="panel" id="system"></div>
@@ -446,6 +463,20 @@ function renderSystem(s) {
   $("system").innerHTML = html;
 }
 
+function renderMusic(m) {
+  if (!m) return;
+  const playing = m.state === "playing";
+  const play = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';
+  const pause = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
+  $("music-toggle").innerHTML = playing ? pause : play;
+  $("music-toggle").setAttribute("aria-pressed", String(playing));
+  $("music-toggle").setAttribute("aria-label", playing ? "Pause music" : "Play music");
+  $("music-track").textContent = m.track || "Nothing playing";
+  $("music-state").textContent = playing ? "Playing on the speaker"
+    : m.state === "paused" ? "Paused" : "Plays the music folder on the Bluetooth speaker";
+  $("music-error").textContent = m.error || "";
+}
+
 async function load() {
   try {
     latest = await (await fetch("/api/summary")).json();
@@ -455,6 +486,7 @@ async function load() {
     renderDevices(latest.devices, latest.network);
     renderWebsites(latest.websites);
     renderSystem(latest.system);
+    renderMusic(latest.music);
     $("updated").textContent = "Updated " +
       new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   } catch (err) {
@@ -478,6 +510,21 @@ $("run-speedtest").addEventListener("click", async () => {
   await load();
   $("run-speedtest").textContent = "Run speed test";
 });
+
+$("music-toggle").addEventListener("click", async () => {
+  $("music-toggle").disabled = true;
+  if ($("music-toggle").getAttribute("aria-pressed") !== "true")
+    $("music-state").textContent = "Connecting to the speaker";
+  try {
+    renderMusic(await (await fetch("/api/music/toggle", { method: "POST" })).json());
+    // Audio device errors only show up once mpg123 has tried to open it
+    setTimeout(() => fetch("/api/music").then(r => r.json()).then(renderMusic).catch(() => {}), 1500);
+  } catch (err) {
+    $("music-error").textContent = "Cannot reach the dashboard service";
+  }
+  $("music-toggle").disabled = false;
+});
+renderMusic({ state: "stopped" });
 
 $("today").textContent = new Date().toLocaleDateString("en-GB",
   { weekday: "long", day: "numeric", month: "long" });

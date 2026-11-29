@@ -44,9 +44,71 @@ Edit `.env`, then `docker compose up -d` to apply.
 | `GAS_UNITS` | `m3` for most smart meters, `kwh` for older SMETS1. |
 | `CALORIFIC_VALUE` | Gas energy content, 39.5 is the usual UK figure. Your bill states the exact one. |
 | `TZ` | Affects which readings fall on which day. |
+| `MUSIC_SPEAKER` | Bluetooth address of the speaker the Music button connects to before playing. |
+| `AUDIO_UID` | User id that runs PipeWire on the Pi (`id -u`). Only needed if it isn't 1000. |
 
 Colours, layout and wording live at the top of `dashboard/static/index.html`. Everything
 that fetches or calculates is in `dashboard/app.py`.
+
+## Music
+
+The play/pause button on the dashboard plays every mp3 in `~/homelab/music` (subfolders
+included) on a Bluetooth speaker, in filename order, looping at the end. Drop new files in at
+any time; they are picked up when the list loops or the next time it starts.
+
+```bash
+mkdir -p ~/homelab/music
+scp *.mp3 <you>@homelab.local:~/homelab/music/   # from the MacBook
+```
+
+The container sends sound to PipeWire on the Pi, and PipeWire sends it to the speaker. Pressing
+play also connects the speaker first if it has dropped off, so it can be left to sleep.
+
+### One-off setup on the Pi
+
+1. Install PipeWire and keep it running without anyone logged in:
+
+   ```bash
+   sudo apt install -y pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth
+   sudo loginctl enable-linger $USER
+   systemctl --user enable --now pipewire pipewire-pulse wireplumber
+   ```
+
+2. WirePlumber normally only turns on Bluetooth audio for someone sitting at the Pi. Tell it
+   not to wait for that. Check the version with `wireplumber --version`, then:
+
+   ```bash
+   # 0.5 or later
+   mkdir -p ~/.config/wireplumber/wireplumber.conf.d
+   printf 'wireplumber.profiles = {\n  main = {\n    monitor.bluez.seat-monitoring = disabled\n  }\n}\n' \
+     > ~/.config/wireplumber/wireplumber.conf.d/80-headless.conf
+
+   # 0.4
+   mkdir -p ~/.config/wireplumber/bluetooth.lua.d
+   echo 'bluez_monitor.properties["with-logind"] = false' \
+     > ~/.config/wireplumber/bluetooth.lua.d/80-headless.lua
+
+   systemctl --user restart wireplumber
+   ```
+
+3. Pair the speaker. Put it in pairing mode, then:
+
+   ```bash
+   bluetoothctl
+   power on
+   scan on          # wait for the speaker's name and address to show up
+   pair AA:BB:CC:DD:EE:FF
+   trust AA:BB:CC:DD:EE:FF
+   connect AA:BB:CC:DD:EE:FF
+   exit
+   ```
+
+4. Add `MUSIC_SPEAKER=AA:BB:CC:DD:EE:FF` to `.env`, then `docker compose up -d --build`.
+
+If music plays somewhere else (HDMI, say), `wpctl status` lists the outputs and
+`wpctl set-default <id>` picks the speaker. Problems show up as a red line under the
+button: "not paired" means step 3, and a sound-server error means PipeWire isn't running
+(`systemctl --user status pipewire-pulse`).
 
 ## Updating
 
