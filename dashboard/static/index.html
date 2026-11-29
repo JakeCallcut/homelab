@@ -489,12 +489,21 @@ function renderHeat() {
     });
     return { date: d.date, hours };
   });
-  let max = 0.01, peak = null;
+  let peak = null;
+  const values = [];
   rows.forEach((r, ri) => r.hours.forEach((k, h) => {
-    if (k !== null && k > max) max = k;
-    if (k !== null && (!peak || k > peak.k)) peak = { k, ri, h };
+    if (k === null) return;
+    values.push(k);
+    if (!peak || k > peak.k) peak = { k, ri, h };
   }));
-  const level = k => k === null ? 0 : Math.min(6, Math.max(1, Math.ceil(k / max * 6)));
+  // Six bands holding roughly equal numbers of hours, so a few very busy hours
+  // don't wash everything else out to the lightest colour.
+  values.sort((a, b) => a - b);
+  const max = values.length ? values[values.length - 1] : 0;
+  const cuts = [1, 2, 3, 4, 5].map(i => values[Math.floor(values.length * i / 6)] ?? max)
+    .filter((c, i, all) => i === 0 || c > all[i - 1]);
+  const bands = [...cuts, max].filter((c, i, all) => i === 0 || c > all[i - 1]);
+  const level = k => k === null ? 0 : 1 + bands.findIndex(c => k <= c) + (6 - bands.length);
   const describe = (date, h, k) => {
     const when = day(date, { weekday: "short", day: "numeric", month: "short" }) + ", " + pad(h) + ":00";
     if (k === null) return when + " · no reading";
@@ -517,10 +526,10 @@ function renderHeat() {
     day(last, { weekday: "short", day: "numeric", month: "short" }) +
     (data.latest_reading ? " · latest reading " + data.latest_reading : "") + " · point at a square for its value";
 
-  const band = i => (max * i / 6).toFixed(2);
+  const shift = 6 - bands.length;
   $("legend").innerHTML = `<span><i class="swatch" style="background:var(--r0)"></i>No reading</span>` +
-    [1, 2, 3, 4, 5, 6].map(i =>
-      `<span><i class="swatch" style="background:var(--r${i})"></i>${i === 1 ? "Up to " + band(1) : band(i - 1) + " to " + band(i)} kWh</span>`
+    bands.map((c, i) =>
+      `<span><i class="swatch" style="background:var(--r${i + 1 + shift})"></i>${i === 0 ? "Up to " + c.toFixed(2) : bands[i - 1].toFixed(2) + " to " + c.toFixed(2)} kWh</span>`
     ).join("");
 }
 
@@ -601,15 +610,18 @@ function renderBroadband(n) {
     d += ` C ${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
   const best = downs.indexOf(Math.max(...downs));
-  const x = (best / (downs.length - 1) * 100).toFixed(2) + "%";
+  const share = best / (downs.length - 1);
+  const x = (share * 100).toFixed(2) + "%";
   const y = pts[best][1];
+  // Keep the label inside the card: anchor it left near the start, right near the end.
+  const shiftX = share < 0.25 ? "-12px" : share > 0.75 ? "calc(-100% + 12px)" : "-50%";
   $("chart").innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
       <path class="area" d="${d} L ${W} ${H} L 0 ${H} Z"/><path class="line" d="${d}"/>
     </svg>
     <span class="guide" style="left:${x};top:${y}px"></span>
     <span class="mark" style="left:${x};top:${y}px"></span>
-    <span class="tip" style="left:clamp(60px, ${x}, calc(100% - 60px));top:${y}px">Best ${esc(downs[best].toFixed(1))} · ${esc(hist[best].at)}</span>`;
+    <span class="tip" style="left:${x};top:${y}px;transform:translate(${shiftX}, -44px)">Best ${esc(downs[best].toFixed(1))} · ${esc(hist[best].at)}</span>`;
   $("chart").setAttribute("title", `Download speed over the last ${hist.length} tests`);
   const mid = hist[Math.floor((hist.length - 1) / 2)];
   $("chart-axis").innerHTML = `<span>${esc(hist[0].at)}</span><span>${esc(mid.at)}</span><span>${esc(hist[hist.length - 1].at)}</span>`;
