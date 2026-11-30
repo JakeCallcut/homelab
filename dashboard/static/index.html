@@ -100,8 +100,6 @@
 
   /* Energy */
   .energy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border);
-           background: var(--raised); font-size: 12px; color: var(--soft); }
   .seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); background: var(--raised); margin-left: auto; }
   .seg button { height: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-size: 12px;
                 text-transform: uppercase; letter-spacing: 0.08em; cursor: pointer; }
@@ -162,12 +160,6 @@
   .forecast > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .forecast .cond { font-size: 11px; color: var(--muted); min-height: 32px; }
 
-  .music { display: flex; align-items: center; gap: 16px; margin-top: auto; }
-  .play { width: 52px; height: 52px; flex: none; border: 0; background: var(--accent); color: #fff;
-          display: flex; align-items: center; justify-content: center; cursor: pointer; }
-  .play:disabled { cursor: progress; opacity: 0.7; }
-  .music .track { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
   textarea { width: 100%; min-height: 5rem; resize: vertical; background: var(--raised); border: 1px solid var(--border);
              padding: 12px 14px; font-size: 13px; }
   textarea:focus { outline: none; border-color: var(--accent); }
@@ -206,7 +198,6 @@
         <section class="card" id="energy">
           <div class="energy-head">
             <h2 class="lg" id="heat-title">Energy, hour by hour</h2>
-            <span class="badge" id="sync-badge"><span class="dot"></span>Waiting for Octopus</span>
             <div class="seg" role="group" aria-label="Fuel">
               <button type="button" data-fuel="electricity" aria-pressed="true">Electricity</button>
               <button type="button" data-fuel="gas" aria-pressed="false">Gas</button>
@@ -243,17 +234,6 @@
           <section class="card">
             <div class="head"><h2>Website monitor</h2><span class="small" id="sites-count"></span></div>
             <div id="sites"><p class="empty">Checking</p></div>
-          </section>
-          <section class="card" id="music">
-            <h2>Music</h2>
-            <div class="music">
-              <button class="play" id="music-toggle" type="button" aria-pressed="false" aria-label="Play music"></button>
-              <div style="min-width:0;display:flex;flex-direction:column">
-                <span class="track" id="music-track">Nothing playing</span>
-                <span class="small" id="music-state">Plays the music folder on the Bluetooth speaker</span>
-              </div>
-            </div>
-            <div class="error" id="music-error"></div>
           </section>
         </div>
 
@@ -387,7 +367,6 @@ function renderChips(d) {
     ["", nextSpeedTest(n)],
   ].filter(Boolean);
   $("chips").innerHTML = chips.map(([cls, text]) => `<span class="chip">${dot(cls)}${esc(text)}</span>`).join("");
-  $("sync-badge").innerHTML = dot(errors ? "warn" : e.last_poll ? "good" : "") + esc(errors ? "Octopus error" : synced);
 }
 
 function renderKpis(d) {
@@ -497,7 +476,7 @@ function renderHeat() {
   const first = rows[0].date, last = rows[rows.length - 1].date;
   $("heat-meta").textContent = day(first, { weekday: "short", day: "numeric", month: "short" }) + " to " +
     day(last, { weekday: "short", day: "numeric", month: "short" }) +
-    (data.latest_reading ? " · latest reading " + data.latest_reading : "") + " · point at a square for its value";
+    (data.latest_reading ? " · latest reading " + data.latest_reading : "");
 }
 
 $("heat-grid").addEventListener("mouseover", ev => {
@@ -618,7 +597,7 @@ function renderNetwork(n, devices) {
   }).join("") : '<p class="empty">No devices found yet</p>';
 }
 
-/* weather, sites, hardware, music ------------------------------------ */
+/* weather, sites, hardware ------------------------------------------ */
 function renderWeather(w) {
   if (!w) { $("weather-body").innerHTML = '<p class="empty">No weather data yet</p>'; return; }
   $("weather-title").textContent = w.location || "Weather";
@@ -670,20 +649,6 @@ function renderSystem(s) {
       <div class="head"><span style="color:var(--soft)">${esc(label)}</span><span>${esc(value)}</span></div>${segs(pct, hot)}</div>`).join("");
 }
 
-const PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
-const PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15"/><rect x="14" y="4.5" width="4" height="15"/></svg>';
-function renderMusic(m) {
-  if (!m) return;
-  const playing = m.state === "playing";
-  $("music-toggle").innerHTML = playing ? PAUSE : PLAY;
-  $("music-toggle").setAttribute("aria-pressed", String(playing));
-  $("music-toggle").setAttribute("aria-label", playing ? "Pause music" : "Play music");
-  $("music-track").textContent = m.track || "Nothing playing";
-  $("music-state").textContent = playing ? "Playing on the speaker"
-    : m.state === "paused" ? "Paused" : "Plays the music folder on the Bluetooth speaker";
-  $("music-error").textContent = m.error || "";
-}
-
 /* loading ------------------------------------------------------------ */
 async function load() {
   try {
@@ -697,7 +662,6 @@ async function load() {
     renderWeather(latest.weather);
     renderSites(latest.websites);
     renderSystem(latest.system);
-    renderMusic(latest.music);
   } catch (err) {
     $("today").textContent = "Cannot reach the dashboard service";
   }
@@ -724,21 +688,6 @@ $("run-speedtest").addEventListener("click", () => busy($("run-speedtest"), "Tes
   await fetch("/api/speedtest", { method: "POST" }).catch(() => {});
   await load();
 }));
-
-$("music-toggle").addEventListener("click", async () => {
-  $("music-toggle").disabled = true;
-  if ($("music-toggle").getAttribute("aria-pressed") !== "true")
-    $("music-state").textContent = "Connecting to the speaker";
-  try {
-    renderMusic(await (await fetch("/api/music/toggle", { method: "POST" })).json());
-    // Audio device errors only show up once mpg123 has tried to open it
-    setTimeout(() => fetch("/api/music").then(r => r.json()).then(renderMusic).catch(() => {}), 1500);
-  } catch (err) {
-    $("music-error").textContent = "Cannot reach the dashboard service";
-  }
-  $("music-toggle").disabled = false;
-});
-renderMusic({ state: "stopped" });
 
 renderHeader();
 load();

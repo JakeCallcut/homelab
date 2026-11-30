@@ -32,8 +32,6 @@ WEATHER_LAT = float(os.environ.get("WEATHER_LAT", "55.9533"))
 WEATHER_LON = float(os.environ.get("WEATHER_LON", "-3.1883"))
 WEATHER_LOCATION = os.environ.get("WEATHER_LOCATION", "Edinburgh")
 WEATHER_MINUTES = int(os.environ.get("WEATHER_MINUTES", "30"))
-MUSIC_DIR = Path(os.environ.get("MUSIC_DIR", "/music"))
-MUSIC_SPEAKER = os.environ.get("MUSIC_SPEAKER", "").strip()     # Bluetooth address, connected before playing
 DB_PATH = os.environ.get("DB_PATH", "/data/dashboard.db")
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "Europe/London"))
 OCTOPUS = "https://api.octopus.energy/v1"
@@ -654,187 +652,6 @@ async def monitor_loop():
         await asyncio.sleep(MONITOR_MINUTES * 60)
 
 
-# -------------------------------------------------------------------- music
-
-
-async def connect_speaker():
-    """Connect the Bluetooth speaker through the host's BlueZ, over the mounted D-Bus socket.
-
-    Speakers drop off when they sleep, so this runs before every play. Raises RuntimeError
-    with a readable message if the speaker cannot be reached.
-    """
-    if not MUSIC_SPEAKER:
-        return
-    device = "/org/bluez/hci0/dev_" + MUSIC_SPEAKER.upper().replace(":", "_")
-
-    async def bluez(*args, timeout):
-        proc = await asyncio.create_subprocess_exec(
-            "dbus-send", "--system", "--print-reply", f"--reply-timeout={timeout * 1000}",
-            "--dest=org.bluez", device, *args,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout + 5)
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise RuntimeError("Bluetooth did not answer")
-        if proc.returncode != 0:
-            msg = err.decode(errors="replace").strip()
-            if "UnknownObject" in msg or "UnknownMethod" in msg:
-                msg = f"{MUSIC_SPEAKER} is not paired with the Pi"
-            elif "ServiceUnknown" in msg:
-                msg = "Bluetooth is not running on the Pi"
-            elif "system_bus_socket" in msg:
-                msg = "Cannot reach the Pi's D-Bus"
-            elif "AlreadyConnected" not in msg:
-                msg = f"Could not connect to the speaker, is it on and in range? ({msg})"
-            raise RuntimeError(msg)
-        return out.decode(errors="replace")
-
-    connected = await bluez(
-        "org.freedesktop.DBus.Properties.Get", "string:org.bluez.Device1", "string:Connected",
-        timeout=5,
-    )
-    if "boolean true" in connected:
-        return
-    try:
-        await bluez("org.bluez.Device1.Connect", timeout=20)
-    except RuntimeError as exc:
-        if "AlreadyConnected" not in str(exc):
-            raise
-    await asyncio.sleep(3)  # give PipeWire a moment to add the speaker as an output
-
-
-class MusicPlayer:
-    """Plays the mp3s in MUSIC_DIR in order, looping, through mpg123's remote-control mode.
-
-    Sound goes to the host's PipeWire (PULSE_SERVER), which routes it to the Bluetooth speaker.
-    """
-
-    def __init__(self):
-        self.proc = None
-        self.lock = asyncio.Lock()
-        self.tracks = []
-        self.index = 0
-        self.state = "stopped"          # stopped, playing or paused
-        self.error = None
-        self.started = 0.0
-        self.failures = 0
-
-    def scan(self):
-        if not MUSIC_DIR.is_dir():
-            self.tracks = []
-            return
-        self.tracks = sorted(
-            (p for p in MUSIC_DIR.rglob("*") if p.is_file() and p.suffix.lower() == ".mp3"),
-            key=lambda p: str(p).lower(),
-        )
-
-    async def _send(self, command):
-        self.proc.stdin.write((command + "\n").encode())
-        await self.proc.stdin.drain()
-
-    async def _ensure_process(self):
-        if self.proc and self.proc.returncode is None:
-            return
-        self.proc = await asyncio.create_subprocess_exec(
-            "mpg123", "-R", "-o", "pulse",
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-        await self._send("SILENCE")  # no per-frame progress lines
-        asyncio.create_task(self._watch(self.proc))
-
-    async def _watch(self, proc):
-        """Follow mpg123's status lines and move to the next track when one ends."""
-        async for raw in proc.stdout:
-            line = raw.decode(errors="replace").strip()
-            if line.startswith("@E "):
-                self.error = line[3:]
-            elif "error: " in line and not line.startswith("@"):
-                self.error = line.split("error: ", 1)[1]   # from stderr, e.g. no sound server
-            elif line == "@P 0" and proc is self.proc and self.state == "playing":
-                async with self.lock:
-                    await self._track_ended()
-        await proc.wait()
-        if proc is self.proc and self.state != "stopped":
-            self.state = "stopped"
-            self.error = self.error or f"mpg123 exited with code {proc.returncode}"
-
-    async def _load(self, index):
-        self.index = index
-        self.state = "playing"
-        self.started = asyncio.get_running_loop().time()
-        await self._send(f"LOAD {self.tracks[index]}")
-
-    async def _track_ended(self):
-        # A track that ends almost at once did not play: bad file or no audio device.
-        # Stop rather than spin through the whole folder.
-        if asyncio.get_running_loop().time() - self.started < 2:
-            self.failures += 1
-        else:
-            self.failures = 0
-        if self.failures >= min(len(self.tracks), 3):
-            self.state = "stopped"
-            self.error = self.error or "Tracks are ending immediately, check the speaker and PipeWire"
-            return
-        if self.index + 1 >= len(self.tracks):
-            self.scan()  # back to the start, picking up any files added since
-            if not self.tracks:
-                self.state = "stopped"
-                return
-            await self._load(0)
-        else:
-            await self._load(self.index + 1)
-
-    async def _pause_toggle(self):
-        try:
-            await self._send("PAUSE")
-            self.state = "paused" if self.state == "playing" else "playing"
-        except (OSError, ConnectionError):
-            self.state = "stopped"  # mpg123 died; the next press starts it again
-
-    async def toggle(self):
-        async with self.lock:
-            if self.state == "playing":
-                await self._pause_toggle()
-                return self.status()
-
-            try:
-                await connect_speaker()
-            except RuntimeError as exc:
-                self.error = str(exc)
-                return self.status()
-
-            if self.state == "paused":
-                self.error = None
-                await self._pause_toggle()
-                return self.status()
-
-            self.scan()
-            if not self.tracks:
-                self.error = f"No mp3 files in {MUSIC_DIR}"
-                return self.status()
-            self.error = None
-            self.failures = 0
-            try:
-                await self._ensure_process()
-                await self._load(0)
-            except (OSError, ConnectionError) as exc:
-                self.state = "stopped"
-                self.error = f"Could not start mpg123: {exc}"
-        return self.status()
-
-    def status(self):
-        track = None
-        if self.state != "stopped" and self.index < len(self.tracks):
-            track = self.tracks[self.index].stem
-        return {"state": self.state, "track": track, "error": self.error}
-
-
-player = MusicPlayer()
-
-
 async def system_stats():
     cpu, mem, sensors, fs, net, uptime = await asyncio.gather(
         glances("cpu"), glances("mem"), glances("sensors"),
@@ -1000,7 +817,6 @@ def sample_summary():
 
     return {
         "weather": sample_weather,
-        "music": _mock_music,
         "devices": sample_devices,
         "websites": sample_websites,
         "energy": {
@@ -1060,7 +876,6 @@ async def summary():
         "energy": energy_summary(), "system": system,
         "network": network, "devices": _cached_devices,
         "weather": _cached_weather, "websites": _cached_websites,
-        "music": player.status(),
     })
 
 
@@ -1076,23 +891,6 @@ async def speedtest_now():
     if MOCK:
         return {"status": "ok"}
     return {"status": "ok" if await run_speedtest() else "failed"}
-
-
-_mock_music = {"state": "stopped", "track": None, "error": None}
-
-
-@app.get("/api/music")
-async def music_status():
-    return _mock_music if MOCK else player.status()
-
-
-@app.post("/api/music/toggle")
-async def music_toggle():
-    if MOCK:
-        playing = _mock_music["state"] == "playing"
-        _mock_music.update(state="paused" if playing else "playing", track="Sample track")
-        return _mock_music
-    return await player.toggle()
 
 
 @app.get("/api/scratchpad")
