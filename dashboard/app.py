@@ -913,3 +913,18 @@ async def healthz():
 @app.get("/")
 async def index():
     return FileResponse(STATIC / "index.html")
+
+
+# Browsers ask for these at the site root, whatever the page links to.
+ICONS = {
+    "favicon.ico": "image/x-icon",
+    "favicon.svg": "image/svg+xml",
+    "apple-touch-icon.png": "image/png",
+}
+
+
+@app.get("/{name}", include_in_schema=False)
+async def icon(name: str):
+    if name not in ICONS:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return FileResponse(STATIC / name, media_type=ICONS[name], headers={"Cache-Control": "public, max-age=86400"})
