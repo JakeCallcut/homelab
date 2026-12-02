@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import ipaddress
 import json
 import os
 import re
@@ -11,11 +12,12 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 MOCK = os.environ.get("MOCK", "").lower() in ("1", "true", "yes")
 API_KEY = os.environ.get("OCTOPUS_API_KEY", "")
@@ -42,6 +44,16 @@ NEWS_FEEDS = [u.strip() for u in os.environ.get(
 ).split(",") if u.strip()]
 NEWS_MINUTES = int(os.environ.get("NEWS_MINUTES", "30"))
 NEWS_ITEMS = int(os.environ.get("NEWS_ITEMS", "6"))
+# Who may connect: the Pi itself and Tailscale (100.64.0.0/10 and its IPv6 range).
+# Add your home subnet, e.g. 192.168.1.0/24, to allow the plain LAN as well.
+ALLOWED_NETWORKS = [ipaddress.ip_network(n.strip(), strict=False) for n in os.environ.get(
+    "ALLOWED_NETWORKS", "127.0.0.0/8,::1/128,100.64.0.0/10,fd7a:115c:a1e0::/48",
+).split(",") if n.strip()]
+# Names the page may be opened by. The Pi's own Tailscale name and IPs are added automatically.
+ALLOWED_HOSTS = {h.strip().lower() for h in os.environ.get(
+    "ALLOWED_HOSTS", "homelab,homelab.local,localhost,127.0.0.1",
+).split(",") if h.strip()}
+SCRATCHPAD_LIMIT = 65536  # characters
 DB_PATH = os.environ.get("DB_PATH", "/data/dashboard.db")
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "Europe/London"))
 OCTOPUS = "https://api.octopus.energy/v1"
@@ -745,6 +757,9 @@ async def news_loop():
 # ---------------------------------------------------------------- tailscale
 
 
+_tailscale_hosts = set()  # this Pi's tailnet name and IPs, learnt from tailscaled
+
+
 def _ts_time(value):
     """Tailscale writes its zero time (year 1) for 'never'."""
     if not value or value.startswith("0001-"):
@@ -766,6 +781,10 @@ async def tailscale_status():
             data = r.json()
     except Exception as exc:
         return {"error": str(exc) or type(exc).__name__}
+
+    me = data.get("Self") or {}
+    fqdn = (me.get("DNSName") or "").rstrip(".").lower()
+    _tailscale_hosts.update(filter(None, [fqdn, fqdn.split(".")[0], *(me.get("TailscaleIPs") or [])]))
 
     now = datetime.now(timezone.utc)
     running = data.get("BackendState") == "Running"
@@ -1032,6 +1051,47 @@ def sample_summary():
     }
 
 
+# ----------------------------------------------------------------- security
+
+
+def _client_allowed(address):
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return any(ip in net for net in ALLOWED_NETWORKS)
+
+
+def _hostname(netloc):
+    """'homelab:8080' -> 'homelab', '[fd7a::1]:8080' -> 'fd7a::1'"""
+    netloc = (netloc or "").strip().lower()
+    if netloc.startswith("["):
+        return netloc[1:netloc.find("]")]
+    return (netloc.rsplit(":", 1)[0] if netloc.count(":") == 1 else netloc).rstrip(".")
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    # Only the Pi and the tailnet may connect, not the rest of the home network.
+    if not _client_allowed(request.client.host if request.client else ""):
+        return PlainTextResponse("Forbidden", status_code=403)
+    # Only answer to our own names, so a hostile DNS name pointed at the Pi
+    # (DNS rebinding) cannot read the page from another site.
+    host_header = request.headers.get("host", "")
+    if _hostname(host_header) not in ALLOWED_HOSTS | _tailscale_hosts:
+        return PlainTextResponse("Unknown host", status_code=400)
+    # Changes must come from this page, not from another site the browser is on.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin")
+        if origin is not None and urlsplit(origin).netloc.lower() != host_header.lower():
+            return PlainTextResponse("Cross-site request refused", status_code=403)
+        if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+            return PlainTextResponse("Cross-site request refused", status_code=403)
+    return await call_next(request)
+
+
 # ------------------------------------------------------------------- routes
 
 
@@ -1039,6 +1099,7 @@ def sample_summary():
 async def startup():
     init_db()
     if not MOCK:
+        await tailscale_status()  # learn the tailnet name before the first request
         asyncio.create_task(octopus_loop())
         asyncio.create_task(speedtest_loop())
         asyncio.create_task(scan_loop())
@@ -1082,8 +1143,19 @@ async def scratchpad_get():
 
 @app.post("/api/scratchpad")
 async def scratchpad_set(request: Request):
-    body = await request.json()
-    meta_set("scratchpad", body.get("text", ""))
+    # A JSON content type can't be sent cross-site without a CORS preflight, which this app never grants.
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        return JSONResponse({"detail": "Send JSON"}, status_code=415)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"detail": "Invalid JSON"}, status_code=400)
+    text = body.get("text", "") if isinstance(body, dict) else None
+    if not isinstance(text, str):
+        return JSONResponse({"detail": "text must be a string"}, status_code=400)
+    if len(text) > SCRATCHPAD_LIMIT:
+        return JSONResponse({"detail": f"Limit is {SCRATCHPAD_LIMIT} characters"}, status_code=413)
+    meta_set("scratchpad", text)
     return {"status": "ok"}
 
 

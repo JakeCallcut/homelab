@@ -23,6 +23,6 @@ services:
     pid: host
     network_mode: host
     environment:
-      - GLANCES_OPT=-w
+      - GLANCES_OPT=-w -B 127.0.0.1    # API for the dashboard only, not the network
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

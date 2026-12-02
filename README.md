@@ -8,9 +8,12 @@ Dashboard for Raspberry Pi 5 Homelab, Electricity and gas costs from Octopus, Pi
 
 | Where | Address |
 | --- | --- |
-| At home | http://homelab.local:8080 |
-| Anywhere, with Tailscale on | http://*pi-tailscale-ip*:8080 |
-| Anywhere, with MagicDNS | http://homelab:8080|
+| Anywhere, with Tailscale on | http://homelab:8080 |
+| Anywhere, without MagicDNS | http://*pi-tailscale-ip*:8080 |
+
+Only the Pi itself and devices on the tailnet can open it, at home too. To also allow
+the plain home network (http://homelab.local:8080), add the subnet to `ALLOWED_NETWORKS`
+in `.env`. Glances listens on the Pi only.
 
 ## Maintenance commands
 
@@ -46,6 +49,8 @@ Edit `.env`, then `docker compose up -d` to apply.
 | `TZ` | Affects which readings fall on which day. |
 | `NEWS_FEEDS` | Comma separated RSS or Atom URLs. Defaults to BBC Edinburgh, Fife & East and Edinburgh Live. Headlines alternate between feeds. Empty switches the card off. |
 | `NEWS_MINUTES` / `NEWS_ITEMS` | How often feeds are fetched (30) and how many headlines show (6). |
+| `ALLOWED_NETWORKS` | Who may connect. Defaults to the Pi and Tailscale: `127.0.0.0/8,::1/128,100.64.0.0/10,fd7a:115c:a1e0::/48`. Append e.g. `,192.168.1.0/24` for the home network. |
+| `ALLOWED_HOSTS` | Names the page answers to. Defaults to `homelab,homelab.local,localhost,127.0.0.1`; the Pi's Tailscale name and IPs are added automatically. |
 | `TAILSCALE_SOCKET` | Where tailscaled's socket is. The default, `/var/run/tailscale/tailscaled.sock`, is what the compose file mounts. |
 
 Colours, layout and wording live at the top of `dashboard/static/index.html`. Everything
@@ -122,6 +127,11 @@ librespeed-cli, which means editing `run_speedtest` in `app.py`.
 **Page unreachable when away from home**
 Tailscale, nearly always. `tailscale status` on both ends, and use the Tailscale IP rather
 than `homelab.local`, which only resolves on your home network.
+
+**"Forbidden" or "Unknown host" instead of the page**
+"Forbidden" means the request did not come over Tailscale: turn Tailscale on, or add the
+network to `ALLOWED_NETWORKS`. "Unknown host" means the address used is not a name the
+page knows: use `homelab`, or add the name to `ALLOWED_HOSTS`.
 
 **Page unreachable at home too**
 SSH in and run `docker compose ps`. If the Pi itself is unreachable, it is a power or SD
