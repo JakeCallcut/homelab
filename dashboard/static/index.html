@@ -166,6 +166,17 @@
   .tag.warn { color: var(--warn); border-color: var(--warn); } .tag.bad { color: var(--bad); border-color: var(--bad); }
   .note { font-size: 12px; color: var(--warn); }
 
+  /* World time */
+  .clocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr)); gap: 16px 12px; }
+  .clocks > div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .clocks svg { width: 100%; max-width: 104px; height: auto; margin-bottom: 4px; }
+  .face { fill: var(--raised); stroke: var(--border); stroke-width: 1.5; }
+  .ticks { stroke: var(--muted); stroke-linecap: square; }
+  .hands { stroke: var(--text); stroke-linecap: round; }
+  .pin { fill: var(--accent); }
+  .night .face { fill: var(--bg); }
+  .night .hands { stroke: var(--soft); }
+
   .site-bar { display: block; height: 4px; background: var(--accent); opacity: 0.75; }
   .forecast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: auto;
               padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
@@ -254,6 +265,11 @@
           </section>
         </div>
 
+        <section class="card" id="world">
+          <div class="head"><h2>World time</h2><span class="small">Hours from London</span></div>
+          <div class="clocks" id="clocks"></div>
+        </section>
+
         <section class="card" id="scratch">
           <div class="head" style="align-items:center">
             <label class="label" for="scratchpad">Scratchpad</label>
@@ -299,6 +315,14 @@
 
 <script>
 const OWNER = "Jake";
+/* World time: [city, IANA time zone]. The first is the one the others are compared with. */
+const CLOCKS = [
+  ["London", "Europe/London"],
+  ["New York", "America/New_York"],
+  ["Dubai", "Asia/Dubai"],
+  ["Kuala Lumpur", "Asia/Kuala_Lumpur"],
+  ["Tokyo", "Asia/Tokyo"],
+];
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const money = p => "£" + Number(p).toFixed(2);
@@ -717,6 +741,53 @@ function renderSystem(s) {
   $("system").innerHTML = metrics.map(([label, value, pct, hot]) => `<div class="metric">
       <div class="head"><span style="color:var(--soft)">${esc(label)}</span><span>${esc(value)}</span></div>${segs(pct, hot)}</div>`).join("");
 }
+
+/* world time --------------------------------------------------------- */
+/* The wall-clock time in a zone, as if it were UTC, so zones can be subtracted. */
+function wall(now, zone) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    .formatToParts(now).map(x => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+}
+function renderClocks() {
+  const now = new Date();
+  const home = wall(now, CLOCKS[0][1]);
+  const homeDay = Math.floor(home / 864e5);
+  $("clocks").innerHTML = CLOCKS.map(([city, zone], i) => {
+    const there = wall(now, zone);
+    const t = new Date(there);
+    const diff = Math.round((there - home) / 36e5 * 2) / 2;  // keeps half-hour zones like India
+    const days = Math.floor(there / 864e5) - homeDay;
+    const note = [
+      i === 0 ? "Home" : (diff > 0 ? "+" : diff < 0 ? "−" : "±") + Math.abs(diff) + "h",
+      days > 0 ? "Tomorrow" : days < 0 ? "Yesterday" : "",
+    ].filter(Boolean).join(" · ");
+    const hour = t.getUTCHours(), min = t.getUTCMinutes();
+    const time = pad(hour) + ":" + pad(min);
+    return `<div class="${hour < 7 || hour >= 20 ? "night" : ""}">
+      ${clockFace(hour, min, city + " " + time)}
+      <span class="small caps" style="color:var(--text)">${esc(city)}</span>
+      <span class="small">${esc(time + " · " + note)}</span></div>`;
+  }).join("");
+}
+
+/* Twelve ticks, longer at the quarters, and hour and minute hands. */
+const TICKS = Array.from({ length: 12 }, (_, i) =>
+  `<line x1="50" y1="${i % 3 ? 9 : 8}" x2="50" y2="${i % 3 ? 13 : 17}" stroke-width="${i % 3 ? 1.5 : 3}" transform="rotate(${i * 30} 50 50)"/>`).join("");
+function clockFace(hour, min, label) {
+  const h = (hour % 12 + min / 60) * 30, m = min * 6;
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="${esc(label)}">
+    <circle class="face" cx="50" cy="50" r="46"/>
+    <g class="ticks">${TICKS}</g>
+    <g class="hands">
+      <line x1="50" y1="56" x2="50" y2="27" stroke-width="5" transform="rotate(${h.toFixed(1)} 50 50)"/>
+      <line x1="50" y1="58" x2="50" y2="15" stroke-width="3" transform="rotate(${m} 50 50)"/>
+    </g>
+    <circle class="pin" cx="50" cy="50" r="3.5"/></svg>`;
+}
+renderClocks();
+setTimeout(() => { renderClocks(); setInterval(renderClocks, 60000); }, 60000 - Date.now() % 60000);
 
 /* loading ------------------------------------------------------------ */
 async function load() {
