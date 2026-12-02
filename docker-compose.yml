@@ -11,6 +11,7 @@ services:
     volumes:
       - ./data:/data
       - /var/run/dbus:/var/run/dbus:ro
+      - /var/run/tailscale:/var/run/tailscale:ro
     cap_add:
       - NET_RAW
       - NET_ADMIN

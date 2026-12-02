@@ -7,7 +7,9 @@ import os
 import re
 import socket
 import sqlite3
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -32,6 +34,14 @@ WEATHER_LAT = float(os.environ.get("WEATHER_LAT", "55.9533"))
 WEATHER_LON = float(os.environ.get("WEATHER_LON", "-3.1883"))
 WEATHER_LOCATION = os.environ.get("WEATHER_LOCATION", "Edinburgh")
 WEATHER_MINUTES = int(os.environ.get("WEATHER_MINUTES", "30"))
+TAILSCALE_SOCKET = os.environ.get("TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock")
+NEWS_FEEDS = [u.strip() for u in os.environ.get(
+    "NEWS_FEEDS",
+    "https://feeds.bbci.co.uk/news/scotland/edinburgh_east_and_fife/rss.xml,"
+    "https://www.edinburghlive.co.uk/news/edinburgh-news/?service=rss",
+).split(",") if u.strip()]
+NEWS_MINUTES = int(os.environ.get("NEWS_MINUTES", "30"))
+NEWS_ITEMS = int(os.environ.get("NEWS_ITEMS", "6"))
 DB_PATH = os.environ.get("DB_PATH", "/data/dashboard.db")
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "Europe/London"))
 OCTOPUS = "https://api.octopus.energy/v1"
@@ -652,6 +662,145 @@ async def monitor_loop():
         await asyncio.sleep(MONITOR_MINUTES * 60)
 
 
+# --------------------------------------------------------------- local news
+
+_cached_news = []
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def _feed_time(text):
+    """RSS dates are RFC 822, Atom dates are ISO 8601."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    for parse in (parsedate_to_datetime, lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))):
+        with contextlib.suppress(TypeError, ValueError, IndexError):
+            moment = parse(text)
+            return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return None
+
+
+async def fetch_feed(client, url):
+    r = await client.get(url, follow_redirects=True, timeout=15)
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    channel = root.find("channel")
+    if channel is not None:  # RSS 2.0
+        source = channel.findtext("title") or ""
+        entries = [(i.findtext("title"), i.findtext("link"), i.findtext("pubDate"))
+                   for i in channel.iter("item")]
+    else:  # Atom
+        source = root.findtext(f"{ATOM}title") or ""
+        entries = []
+        for e in root.iter(f"{ATOM}entry"):
+            link = e.find(f"{ATOM}link[@rel='alternate']")
+            if link is None:
+                link = e.find(f"{ATOM}link")
+            entries.append((e.findtext(f"{ATOM}title"), link.get("href") if link is not None else None,
+                            e.findtext(f"{ATOM}published") or e.findtext(f"{ATOM}updated")))
+    # "Edinburgh Live - Edinburgh News" -> "Edinburgh Live"
+    source = source.split(" - ")[0].strip() or httpx.URL(url).host
+    items = []
+    for title, link, published in entries:
+        title, link = (title or "").strip(), (link or "").strip()
+        if not title or not link.startswith(("https://", "http://")):
+            continue
+        moment = _feed_time(published)
+        items.append({"title": title, "link": link, "source": source,
+                      "published": moment.astimezone(timezone.utc).isoformat() if moment else None})
+    return items
+
+
+async def check_news():
+    global _cached_news
+    if not NEWS_FEEDS:
+        return _cached_news
+    async with httpx.AsyncClient(headers={"User-Agent": "homelab-dashboard"}) as client:
+        results = await asyncio.gather(*(fetch_feed(client, u) for u in NEWS_FEEDS), return_exceptions=True)
+    failed = [f"{u}: {r}" for u, r in zip(NEWS_FEEDS, results) if isinstance(r, Exception)]
+    meta_set("news_error", " · ".join(failed))
+    # Newest first within each feed, then take turns between feeds so a busy
+    # feed can't push a quieter one off the card.
+    feeds = [sorted(r, key=lambda i: i["published"] or "", reverse=True)
+             for r in results if not isinstance(r, Exception)]
+    merged, seen = [], set()
+    for rank in range(max(map(len, feeds), default=0)):
+        for feed in feeds:
+            if rank < len(feed) and feed[rank]["title"].lower() not in seen:
+                seen.add(feed[rank]["title"].lower())
+                merged.append(feed[rank])
+    if merged:
+        _cached_news = merged[:NEWS_ITEMS]
+    return _cached_news
+
+
+async def news_loop():
+    if not NEWS_FEEDS:
+        return
+    while True:
+        await check_news()
+        await asyncio.sleep(NEWS_MINUTES * 60)
+
+
+# ---------------------------------------------------------------- tailscale
+
+
+def _ts_time(value):
+    """Tailscale writes its zero time (year 1) for 'never'."""
+    if not value or value.startswith("0001-"):
+        return None
+    with contextlib.suppress(ValueError):
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return None
+
+
+async def tailscale_status():
+    """Tailnet devices from tailscaled's local API, over its unix socket."""
+    if not TAILSCALE_SOCKET or not Path(TAILSCALE_SOCKET).exists():
+        return None
+    try:
+        transport = httpx.AsyncHTTPTransport(uds=TAILSCALE_SOCKET)
+        async with httpx.AsyncClient(transport=transport, timeout=3) as client:
+            r = await client.get("http://local-tailscaled.sock/localapi/v0/status")
+            r.raise_for_status()
+            data = r.json()
+    except Exception as exc:
+        return {"error": str(exc) or type(exc).__name__}
+
+    now = datetime.now(timezone.utc)
+    running = data.get("BackendState") == "Running"
+
+    def node(peer, is_self=False):
+        expiry = _ts_time(peer.get("KeyExpiry"))
+        last = _ts_time(peer.get("LastSeen"))
+        dns = (peer.get("DNSName") or "").split(".")[0]
+        return {
+            "name": dns or peer.get("HostName") or "unknown",
+            "ip": (peer.get("TailscaleIPs") or [None])[0],
+            "os": peer.get("OS") or "",
+            "online": bool(peer.get("Online")) or (is_self and running),
+            "last_seen": last.isoformat() if last else None,
+            "key_expiry_days": round((expiry - now).total_seconds() / 86400, 1) if expiry else None,
+            "exit_node": bool(peer.get("ExitNode")),
+            "self": is_self,
+        }
+
+    # Mullvad exit nodes appear as peers with a Location; leave them out unless in use.
+    peers = [node(p) for p in (data.get("Peer") or {}).values()
+             if not p.get("Location") or p.get("ExitNode")]
+    peers.sort(key=lambda n: (not n["online"], n["name"].lower()))
+    nodes = ([node(data["Self"], is_self=True)] if data.get("Self") else []) + peers
+    tailnet = data.get("CurrentTailnet") or {}
+    return {
+        "state": data.get("BackendState"),
+        "tailnet": tailnet.get("MagicDNSSuffix") or data.get("MagicDNSSuffix"),
+        "version": (data.get("Version") or "").split("-")[0],
+        "health": data.get("Health") or [],
+        "exit_node": next((n["name"] for n in peers if n["exit_node"]), None),
+        "nodes": nodes,
+    }
+
+
 async def system_stats():
     cpu, mem, sensors, fs, net, uptime = await asyncio.gather(
         glances("cpu"), glances("mem"), glances("sensors"),
@@ -815,10 +964,41 @@ def sample_summary():
         {"url": u, "up": True, "status": 200, "response_ms": 142} for u in MONITOR_URLS
     ]
 
+    now = datetime.now(timezone.utc)
+    ago = lambda **kw: (now - timedelta(**kw)).isoformat()  # noqa: E731
+    sample_news = [
+        {"title": t, "link": "https://www.bbc.co.uk/news/scotland/edinburgh_east_and_fife",
+         "source": s, "published": ago(minutes=m)}
+        for t, s, m in [
+            ("Tram line extension consultation opens to the public", "BBC News", 25),
+            ("Leith Walk cycle lane works to finish ahead of schedule", "Edinburgh Live", 80),
+            ("Christmas market opening hours confirmed for Princes Street", "BBC News", 190),
+            ("Council sets out plans for new Meadows lighting", "Edinburgh Live", 300),
+            ("Hibs and Hearts both in action at the weekend", "Edinburgh Live", 420),
+            ("Yellow weather warning for wind across the east", "BBC News", 610),
+        ]
+    ]
+    sample_tailscale = {
+        "state": "Running", "tailnet": "tail1234.ts.net", "version": "1.90.6",
+        "health": [], "exit_node": None,
+        "nodes": [
+            {"name": "homelab", "ip": "100.101.12.4", "os": "linux", "online": True, "last_seen": None,
+             "key_expiry_days": 152.0, "exit_node": False, "self": True},
+            {"name": "jakes-iphone", "ip": "100.88.41.9", "os": "iOS", "online": True, "last_seen": None,
+             "key_expiry_days": 9.5, "exit_node": False, "self": False},
+            {"name": "jakes-mbp", "ip": "100.72.3.110", "os": "macOS", "online": True, "last_seen": None,
+             "key_expiry_days": 120.0, "exit_node": False, "self": False},
+            {"name": "work-laptop", "ip": "100.90.7.22", "os": "windows", "online": False,
+             "last_seen": ago(hours=27), "key_expiry_days": 60.0, "exit_node": False, "self": False},
+        ],
+    }
+
     return {
         "weather": sample_weather,
         "devices": sample_devices,
         "websites": sample_websites,
+        "news": sample_news,
+        "tailscale": sample_tailscale,
         "energy": {
             "fuels": fuels,
             "week": week,
@@ -864,18 +1044,20 @@ async def startup():
         asyncio.create_task(scan_loop())
         asyncio.create_task(weather_loop())
         asyncio.create_task(monitor_loop())
+        asyncio.create_task(news_loop())
 
 
 @app.get("/api/summary")
 async def summary():
     if MOCK:
         return JSONResponse(sample_summary())
-    system, live = await system_stats()
+    (system, live), tailscale = await asyncio.gather(system_stats(), tailscale_status())
     network = await network_stats(live)
     return JSONResponse({
         "energy": energy_summary(), "system": system,
         "network": network, "devices": _cached_devices,
         "weather": _cached_weather, "websites": _cached_websites,
+        "news": _cached_news, "tailscale": tailscale,
     })
 
 

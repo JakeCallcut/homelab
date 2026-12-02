@@ -44,6 +44,9 @@ Edit `.env`, then `docker compose up -d` to apply.
 | `GAS_UNITS` | `m3` for most smart meters, `kwh` for older SMETS1. |
 | `CALORIFIC_VALUE` | Gas energy content, 39.5 is the usual UK figure. Your bill states the exact one. |
 | `TZ` | Affects which readings fall on which day. |
+| `NEWS_FEEDS` | Comma separated RSS or Atom URLs. Defaults to BBC Edinburgh, Fife & East and Edinburgh Live. Headlines alternate between feeds. Empty switches the card off. |
+| `NEWS_MINUTES` / `NEWS_ITEMS` | How often feeds are fetched (30) and how many headlines show (6). |
+| `TAILSCALE_SOCKET` | Where tailscaled's socket is. The default, `/var/run/tailscale/tailscaled.sock`, is what the compose file mounts. |
 
 Colours, layout and wording live at the top of `dashboard/static/index.html`. Everything
 that fetches or calculates is in `dashboard/app.py`.
